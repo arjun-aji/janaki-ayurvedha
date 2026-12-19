@@ -133,6 +133,38 @@ export const SiteSettingsPanel: React.FC<SiteSettingsPanelProps> = ({
               </label>
             </div>
           </div>
+          <div className="sm:col-span-2">
+            <label className="block text-xs font-semibold text-ink/75 mb-1">
+              Hero Section Banner Image
+            </label>
+            <div className="flex gap-2">
+              <input
+                type="text"
+                value={settings.heroBannerImage || ''}
+                onChange={(e) =>
+                  setSettings({ ...settings, heroBannerImage: e.target.value })
+                }
+                placeholder="https://pub-a948265a0c83439785a702f698d4b25b.r2.dev/site/hero-banner.jpg"
+                className="flex-1 px-3 py-2 rounded-xl border border-ink/15 text-xs"
+              />
+              <label className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-sage text-forest text-xs font-semibold cursor-pointer">
+                <Upload className="w-3.5 h-3.5" />
+                <span>Upload</span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={(e) =>
+                    onUploadImage(
+                      e,
+                      (url) => setSettings((prev) => ({ ...prev, heroBannerImage: url })),
+                      'products'
+                    )
+                  }
+                />
+              </label>
+            </div>
+          </div>
         </div>
       </div>
 

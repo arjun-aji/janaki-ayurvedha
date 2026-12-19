@@ -54,20 +54,23 @@ export const HomeClient: React.FC<HomeClientProps> = ({
     <>
       {/* 1. Hero Section */}
       <section
-        className="relative overflow-hidden bg-gradient-to-br from-forest via-[#184824] to-botanical text-white"
+        className="relative overflow-hidden bg-forest text-white"
         aria-label="Featured Ayurvedic Storefront"
       >
-        <div className="absolute inset-y-0 right-0 w-full md:w-[60%] pointer-events-none">
+        <div className="absolute inset-0 pointer-events-none">
           <img
-            src="https://pub-a948265a0c83439785a702f698d4b25b.r2.dev/site/hero-janaki-right.jpg"
-            alt="Janaki Ayurvedha Store Chyawanprash jar, Kumkumadi Tailam dropper bottle, brass mortar and pestle with fresh green leaves"
-            className="w-full h-full object-cover object-right opacity-35 sm:opacity-55 md:opacity-100"
+            src={
+              settings.heroBannerImage ||
+              'https://pub-a948265a0c83439785a702f698d4b25b.r2.dev/site/hero-banner.jpg'
+            }
+            alt="Traditional Ayurvedic brass mortar and pestle, wooden bowl of herbal choornam powder, and fresh botanical leaves"
+            className="w-full h-full object-cover object-[76%_center] md:object-right"
           />
           <div
             className="absolute inset-0"
             style={{
               background:
-                'linear-gradient(90deg, #123F20 0%, rgba(18,63,32,0.92) 22%, rgba(18,63,32,0.45) 48%, rgba(18,63,32,0) 75%)'
+                'linear-gradient(90deg, rgba(18,63,32,0.82) 0%, rgba(18,63,32,0.52) 42%, rgba(18,63,32,0.08) 68%, rgba(18,63,32,0) 100%)'
             }}
           />
         </div>

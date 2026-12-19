@@ -36,6 +36,7 @@ export interface SiteSettings {
   phoneRaw: string;
   email: string;
   storeImage: string;
+  heroBannerImage?: string;
   whatsappUrl: string;
   timingsPlaceholder: Array<{ day: string; hours: string }>;
   licencePlaceholders: Array<{ label: string; value: string }>;

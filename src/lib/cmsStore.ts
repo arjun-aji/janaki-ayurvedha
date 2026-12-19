@@ -48,6 +48,7 @@ function createDefaultSiteSettings(): SiteSettings {
     phoneRaw: STORE_INFO.phoneRaw,
     email: STORE_INFO.email,
     storeImage: STORE_INFO.storeImage,
+    heroBannerImage: 'https://pub-a948265a0c83439785a702f698d4b25b.r2.dev/site/hero-banner.jpg',
     whatsappUrl: STORE_INFO.whatsappUrl,
     timingsPlaceholder: STORE_INFO.timingsPlaceholder,
     licencePlaceholders: STORE_INFO.licencePlaceholders,
