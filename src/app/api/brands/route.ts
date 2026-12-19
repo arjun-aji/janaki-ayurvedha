@@ -1,0 +1,75 @@
+import { NextResponse } from 'next/server';
+import { isAdminAuthenticated } from '@/lib/adminAuth';
+import { createBrand, getAllBrands, reorderBrands } from '@/lib/cmsStore';
+import { Brand } from '@/types/store';
+
+export async function GET(request: Request) {
+  const { searchParams } = new URL(request.url);
+  const includeInactive = searchParams.get('includeInactive') === 'true';
+
+  if (includeInactive) {
+    const isAdmin = await isAdminAuthenticated();
+    if (!isAdmin) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+    const brands = await getAllBrands(true);
+    return NextResponse.json({ brands });
+  }
+
+  const brands = await getAllBrands(false);
+  return NextResponse.json({ brands });
+}
+
+export async function POST(request: Request) {
+  const isAdmin = await isAdminAuthenticated();
+  if (!isAdmin) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+
+  try {
+    const body = (await request.json()) as Partial<Brand>;
+    if (!body.name?.trim()) {
+      return NextResponse.json({ error: 'Brand name is required.' }, { status: 400 });
+    }
+
+    const created = await createBrand({
+      slug: body.slug?.trim() || body.name.trim(),
+      name: body.name.trim(),
+      subtitle: body.subtitle?.trim() || undefined,
+      established: body.established?.trim() || undefined,
+      origin: body.origin?.trim() || 'Kerala, India',
+      description:
+        body.description?.trim() ||
+        `Authentic Ayurvedic formulations from ${body.name.trim()}.`,
+      logoUrl: body.logoUrl?.trim() || undefined,
+      order: body.order !== undefined ? Number(body.order) : undefined,
+      active: body.active !== undefined ? Boolean(body.active) : true
+    });
+
+    return NextResponse.json({ brand: created }, { status: 201 });
+  } catch {
+    return NextResponse.json({ error: 'Unable to create brand.' }, { status: 400 });
+  }
+}
+
+export async function PUT(request: Request) {
+  const isAdmin = await isAdminAuthenticated();
+  if (!isAdmin) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+
+  try {
+    const body = (await request.json()) as { orderedIds?: string[] };
+    if (!Array.isArray(body.orderedIds) || body.orderedIds.length === 0) {
+      return NextResponse.json(
+        { error: 'orderedIds array is required.' },
+        { status: 400 }
+      );
+    }
+
+    const brands = await reorderBrands(body.orderedIds);
+    return NextResponse.json({ brands });
+  } catch {
+    return NextResponse.json({ error: 'Unable to reorder brands.' }, { status: 400 });
+  }
+}

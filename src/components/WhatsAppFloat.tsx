@@ -1,11 +1,10 @@
 import React from 'react';
 import { MessageCircle } from 'lucide-react';
-import { STORE_INFO } from '../data/content';
 
-export const WhatsAppFloat: React.FC = () => {
+export const WhatsAppFloat: React.FC<{ whatsappUrl: string }> = ({ whatsappUrl }) => {
   return (
     <a
-      href={STORE_INFO.whatsappUrl}
+      href={whatsappUrl}
       target="_blank"
       rel="noopener noreferrer"
       aria-label="Enquire on WhatsApp"

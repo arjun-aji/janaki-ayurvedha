@@ -1,7 +1,6 @@
 'use client';
 
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { PRODUCTS } from '@/data/products';
 import { CartItem, Product } from '@/types/store';
 
 const CART_STORAGE_KEY = 'janaki_ayurvedha_cart_v2';
@@ -36,23 +35,6 @@ interface StoreContextValue {
 
 const StoreContext = createContext<StoreContextValue | undefined>(undefined);
 
-function getSeedCart(): CartItem[] {
-  return PRODUCTS.slice(0, 3).map((product) => {
-    const defaultVariant = product.variants[0];
-    return {
-      productId: product.id,
-      variantId: defaultVariant.id,
-      variantLabel: defaultVariant.label,
-      name: product.name,
-      brandName: product.brandName,
-      price: product.price,
-      image: product.image,
-      slug: product.slug,
-      quantity: 1
-    };
-  });
-}
-
 export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   // Hydration-safe defaults; actual storage loads on mount in useEffect
   const [cart, setCart] = useState<CartItem[]>([]);
@@ -69,8 +51,6 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       const rawCart = localStorage.getItem(CART_STORAGE_KEY);
       if (rawCart !== null) {
         setCart(JSON.parse(rawCart) as CartItem[]);
-      } else {
-        setCart(getSeedCart());
       }
 
       const rawWishlist = localStorage.getItem(WISHLIST_STORAGE_KEY);
@@ -78,7 +58,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         setWishlist(JSON.parse(rawWishlist) as string[]);
       }
     } catch {
-      setCart(getSeedCart());
+      setCart([]);
     }
     setHydrated(true);
   }, []);

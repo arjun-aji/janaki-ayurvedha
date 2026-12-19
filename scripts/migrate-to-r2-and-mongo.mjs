@@ -144,9 +144,25 @@ async function main() {
     }
   }
 
+  const settingsCol = db.collection('site_settings');
+  const settingsDoc = await settingsCol.findOne({ id: 'default' });
+  let updatedSettings = 0;
+  if (settingsDoc && settingsDoc.storeImage && urlMap.has(settingsDoc.storeImage)) {
+    await settingsCol.updateOne(
+      { _id: settingsDoc._id },
+      {
+        $set: {
+          storeImage: urlMap.get(settingsDoc.storeImage),
+          updatedAt: new Date().toISOString()
+        }
+      }
+    );
+    updatedSettings = 1;
+  }
+
   await client.close();
   console.log(
-    `Migration complete: ${urlMap.size} images in R2, ${updatedProducts} products & ${updatedBlogs} blogs updated in MongoDB (${dbName}).`
+    `Migration complete: ${urlMap.size} images in R2, ${updatedProducts} products, ${updatedBlogs} blogs & ${updatedSettings} site_settings updated in MongoDB (${dbName}).`
   );
 }
 

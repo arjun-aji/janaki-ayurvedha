@@ -1,6 +1,8 @@
 import type { Metadata } from 'next';
 import { Clock, FileText, Mail, MapPin, MessageCircle, Phone } from 'lucide-react';
-import { STORE_INFO } from '@/data/content';
+import { getSiteSettings } from '@/lib/cmsStore';
+
+export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
   title: 'Contact & Store Details — Varkala, Kerala',
@@ -8,7 +10,9 @@ export const metadata: Metadata = {
     'Visit Janaki Ayurvedha Store at VMC XVIII 29 (2), Near Varkala Radhakrishnan Square, Varkala, Kerala or call +91 81291 56167.'
 };
 
-export default function ContactPage() {
+export default async function ContactPage() {
+  const settings = await getSiteSettings();
+
   return (
     <>
       <section className="bg-forest text-white py-12">
@@ -17,11 +21,11 @@ export default function ContactPage() {
             STORE &amp; ENQUIRIES
           </p>
           <h1 className="font-serif text-3xl sm:text-4xl font-bold">
-            Contact {STORE_INFO.name}
+            Contact {settings.name}
           </h1>
           <p className="text-sm text-sage/85 mt-2 max-w-xl">
-            {STORE_INFO.legacy}. Reach our Varkala dispensary by phone, email, or WhatsApp for
-            product availability and store visits.
+            {settings.legacy}. Reach our Varkala dispensary by phone, email, or WhatsApp for product
+            availability and store visits.
           </p>
         </div>
       </section>
@@ -30,9 +34,9 @@ export default function ContactPage() {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-7">
           <div className="lg:col-span-5 bg-white rounded-2xl border border-ink/10 p-6 sm:p-7 space-y-6">
             <div>
-              <h2 className="font-serif text-2xl font-bold text-ink">{STORE_INFO.name}</h2>
+              <h2 className="font-serif text-2xl font-bold text-ink">{settings.name}</h2>
               <p className="text-xs font-semibold uppercase tracking-widest text-botanical mt-0.5">
-                | {STORE_INFO.subtitle} | Est. 1992
+                | {settings.subtitle} | Est. 1992
               </p>
             </div>
 
@@ -41,7 +45,7 @@ export default function ContactPage() {
                 <MapPin className="w-5 h-5 text-forest shrink-0 mt-0.5" />
                 <div>
                   <p className="font-semibold text-ink">Store Address</p>
-                  <p>{STORE_INFO.location}</p>
+                  <p>{settings.location}</p>
                 </div>
               </div>
 
@@ -50,10 +54,10 @@ export default function ContactPage() {
                 <div>
                   <p className="font-semibold text-ink">Phone</p>
                   <a
-                    href={`tel:+${STORE_INFO.phoneRaw}`}
+                    href={`tel:+${settings.phoneRaw}`}
                     className="text-forest font-medium hover:underline"
                   >
-                    {STORE_INFO.phoneDisplay}
+                    {settings.phoneDisplay}
                   </a>
                 </div>
               </div>
@@ -63,10 +67,10 @@ export default function ContactPage() {
                 <div>
                   <p className="font-semibold text-ink">Email</p>
                   <a
-                    href={`mailto:${STORE_INFO.email}`}
+                    href={`mailto:${settings.email}`}
                     className="text-forest font-medium hover:underline"
                   >
-                    {STORE_INFO.email}
+                    {settings.email}
                   </a>
                 </div>
               </div>
@@ -76,7 +80,7 @@ export default function ContactPage() {
                 <div>
                   <p className="font-semibold text-ink">Business Timings</p>
                   <ul className="mt-1 space-y-1 text-xs text-ink/70">
-                    {STORE_INFO.timingsPlaceholder.map((t) => (
+                    {settings.timingsPlaceholder.map((t) => (
                       <li key={t.day}>
                         <strong className="text-ink/85">{t.day}:</strong> {t.hours}
                       </li>
@@ -87,21 +91,21 @@ export default function ContactPage() {
             </div>
 
             <a
-              href={STORE_INFO.whatsappUrl}
+              href={settings.whatsappUrl}
               target="_blank"
               rel="noopener noreferrer"
               className="w-full inline-flex items-center justify-center gap-2 py-3 px-5 rounded-full bg-forest hover:bg-botanical text-white text-sm font-semibold transition-colors"
             >
               <MessageCircle className="w-4 h-4 text-limeaccent" />
-              <span>Chat on WhatsApp ({STORE_INFO.phoneDisplay})</span>
+              <span>Chat on WhatsApp ({settings.phoneDisplay})</span>
             </a>
           </div>
 
           <div className="lg:col-span-7 bg-sage/75 rounded-2xl border border-botanical/20 p-6 sm:p-8 flex flex-col justify-between gap-4">
             <div className="rounded-xl overflow-hidden border border-ink/10 bg-white">
               <img
-                src={STORE_INFO.storeImage}
-                alt="Janaki Ayurvedha Store near Varkala Radhakrishnan Square"
+                src={settings.storeImage}
+                alt={`${settings.name} near Varkala Radhakrishnan Square`}
                 className="w-full h-60 object-cover"
               />
             </div>
@@ -109,7 +113,7 @@ export default function ContactPage() {
               <h2 className="font-serif text-xl font-bold text-ink">
                 Near Varkala Radhakrishnan Square, Varkala
               </h2>
-              <p className="text-sm text-ink/70 max-w-lg mx-auto">{STORE_INFO.location}</p>
+              <p className="text-sm text-ink/70 max-w-lg mx-auto">{settings.location}</p>
               <span className="inline-block px-4 py-1.5 rounded-full bg-white border border-ink/10 text-xs font-medium text-ink/75">
                 Interactive Google Maps embed placeholder — ready for live pin coordinates
               </span>
@@ -133,7 +137,7 @@ export default function ContactPage() {
           </p>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-1">
-            {STORE_INFO.licencePlaceholders.map((item) => (
+            {settings.licencePlaceholders.map((item) => (
               <div
                 key={item.label}
                 className="p-4 rounded-xl bg-cream border border-ink/10 text-sm"

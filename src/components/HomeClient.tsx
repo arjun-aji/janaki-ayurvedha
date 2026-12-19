@@ -18,57 +18,27 @@ import { BrandCard } from '@/components/BrandCard';
 import { ProductCard } from '@/components/ProductCard';
 import { SectionHeading } from '@/components/SectionHeading';
 import { useStore } from '@/context/StoreContext';
-import { BRANDS } from '@/data/brands';
-import { SAMPLE_TESTIMONIALS, STORE_INFO, WHY_CHOOSE_US } from '@/data/content';
-import { Product } from '@/types/store';
-
-const HERO_SLIDES = [
-  {
-    eyebrow: 'AUTHENTIC AYURVEDHA',
-    title: 'Timeless Healing for Modern Living',
-    description:
-      'Pure, traditional and effective Ayurvedic formulations for a healthier, balanced life.',
-    ctaLabel: 'Shop Now',
-    ctaTo: '/shop'
-  },
-  {
-    eyebrow: 'KERALA OUSHADHI TRADITION',
-    title: 'Classical Formulations, Trusted Houses',
-    description:
-      'Explore Kottakkal Ayurveda, Arya Vaidya Sala, Vaidyaratnam, Dabur, Himalaya, Baidyanath, and Patanjali.',
-    ctaLabel: 'Browse Brands',
-    ctaTo: '/shop'
-  },
-  {
-    eyebrow: 'VARKALA, KERALA',
-    title: 'Rooted in Botanical Purity',
-    description:
-      'Carefully stored herbal oils, churnas, and rasayanas curated for everyday household wellness.',
-    ctaLabel: 'Explore Bestsellers',
-    ctaTo: '/shop'
-  },
-  {
-    eyebrow: 'THE AYURVEDA WAY',
-    title: 'Simple Rituals for Balanced Living',
-    description:
-      'Discover traditional wisdom and educational Ayurvedic articles tailored to daily routines.',
-    ctaLabel: 'Explore Knowledge',
-    ctaTo: '/blogs'
-  }
-];
+import { Brand, Product, SiteSettings } from '@/types/store';
 
 interface HomeClientProps {
   bestsellers: Product[];
+  brands: Brand[];
+  settings: SiteSettings;
 }
 
-export const HomeClient: React.FC<HomeClientProps> = ({ bestsellers }) => {
+export const HomeClient: React.FC<HomeClientProps> = ({
+  bestsellers,
+  brands,
+  settings
+}) => {
   const [slideIndex, setSlideIndex] = useState(0);
   const [showAllBrands, setShowAllBrands] = useState(false);
   const [newsletterEmail, setNewsletterEmail] = useState('');
   const { showToast } = useStore();
 
-  const currentSlide = HERO_SLIDES[slideIndex];
-  const displayedBrands = showAllBrands ? BRANDS : BRANDS.slice(0, 7);
+  const slides = settings.heroSlides;
+  const currentSlide = slides[slideIndex] || slides[0];
+  const displayedBrands = showAllBrands ? brands : brands.slice(0, 7);
 
   const handleNewsletterSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -173,7 +143,7 @@ export const HomeClient: React.FC<HomeClientProps> = ({ bestsellers }) => {
           role="tablist"
           aria-label="Hero showcase slides"
         >
-          {HERO_SLIDES.map((slide, idx) => (
+          {slides.map((slide, idx) => (
             <button
               key={slide.eyebrow}
               type="button"
@@ -192,7 +162,11 @@ export const HomeClient: React.FC<HomeClientProps> = ({ bestsellers }) => {
       {/* 2. Shop by Brand */}
       <section className="py-8 sm:py-10 bg-cream" id="brands">
         <div className="max-w-[1260px] mx-auto px-4 sm:px-7">
-          <SectionHeading title="Shop by Brand" actionLabel="View All 16 Brands" actionTo="/shop" />
+          <SectionHeading
+            title="Shop by Brand"
+            actionLabel={`View All ${brands.length} Brands`}
+            actionTo="/shop"
+          />
 
           <div className="flex overflow-x-auto no-scrollbar gap-3 sm:grid sm:grid-cols-4 lg:grid-cols-7">
             {displayedBrands.map((brand) => (
@@ -202,7 +176,7 @@ export const HomeClient: React.FC<HomeClientProps> = ({ bestsellers }) => {
             ))}
           </div>
 
-          {BRANDS.length > 7 && (
+          {brands.length > 7 && (
             <div className="mt-4 flex justify-center sm:justify-end">
               <button
                 type="button"
@@ -211,7 +185,7 @@ export const HomeClient: React.FC<HomeClientProps> = ({ bestsellers }) => {
               >
                 {showAllBrands
                   ? 'Show Featured 7 Brands'
-                  : `Expand All ${BRANDS.length} Partner Brands`}
+                  : `Expand All ${brands.length} Partner Brands`}
               </button>
             </div>
           )}
@@ -276,7 +250,7 @@ export const HomeClient: React.FC<HomeClientProps> = ({ bestsellers }) => {
         <div className="max-w-[1260px] mx-auto px-4 sm:px-7">
           <SectionHeading title="Why Choose Janaki Ayurvedha Store" />
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
-            {WHY_CHOOSE_US.map((item) => (
+            {settings.whyChooseUs.map((item) => (
               <div
                 key={item.id}
                 className="rounded-2xl bg-sage/70 border border-botanical/15 p-5 flex flex-col gap-2.5"
@@ -304,15 +278,14 @@ export const HomeClient: React.FC<HomeClientProps> = ({ bestsellers }) => {
                 Rooted in Varkala’s Living Ayurvedic Tradition
               </h2>
               <p className="text-sm sm:text-[15px] text-ink/75 leading-relaxed mb-4">
-                {STORE_INFO.name} ({STORE_INFO.subtitle}) serves families, practitioners, and
-                wellness seekers in {STORE_INFO.location} with trusted formulations across leading
-                Indian Ayurvedic houses. We pair classical apothecary care with transparent
-                educational resources and direct WhatsApp guidance.
+                {settings.name} ({settings.subtitle}) serves families, practitioners, and wellness
+                seekers in {settings.shortLocation} with trusted formulations across {brands.length}{' '}
+                leading Ayurvedic houses. {settings.legacy}.
               </p>
               <ul className="space-y-2 text-sm text-ink/80 mb-6">
                 <li className="flex items-center gap-2">
                   <CheckCircle2 className="w-4 h-4 text-botanical shrink-0" />
-                  <span>7 respected Ayurvedic brands in one curated dispensary</span>
+                  <span>{brands.length} respected Ayurvedic brands in one curated dispensary</span>
                 </li>
                 <li className="flex items-center gap-2">
                   <CheckCircle2 className="w-4 h-4 text-botanical shrink-0" />
@@ -344,22 +317,22 @@ export const HomeClient: React.FC<HomeClientProps> = ({ bestsellers }) => {
                 VISIT OR ENQUIRE
               </p>
               <h2 className="font-serif text-2xl font-bold text-white mb-4">
-                {STORE_INFO.name}
+                {settings.name}
               </h2>
               <div className="space-y-3.5 text-sm text-sage/90">
                 <div className="flex items-start gap-3">
                   <MapPin className="w-4 h-4 text-limeaccent shrink-0 mt-0.5" />
                   <div>
                     <p className="font-semibold text-white">Store Location</p>
-                    <p>{STORE_INFO.location}</p>
+                    <p>{settings.location}</p>
                   </div>
                 </div>
                 <div className="flex items-start gap-3">
                   <Phone className="w-4 h-4 text-limeaccent shrink-0 mt-0.5" />
                   <div>
                     <p className="font-semibold text-white">Phone / Enquiry</p>
-                    <a href={`tel:+${STORE_INFO.phoneRaw}`} className="hover:text-limeaccent">
-                      {STORE_INFO.phoneDisplay}
+                    <a href={`tel:+${settings.phoneRaw}`} className="hover:text-limeaccent">
+                      {settings.phoneDisplay}
                     </a>
                   </div>
                 </div>
@@ -368,7 +341,7 @@ export const HomeClient: React.FC<HomeClientProps> = ({ bestsellers }) => {
 
             <div className="mt-6 flex flex-wrap gap-3">
               <a
-                href={STORE_INFO.whatsappUrl}
+                href={settings.whatsappUrl}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-limeaccent text-forest text-xs sm:text-sm font-semibold hover:bg-[#d2f070] transition-colors"
@@ -400,7 +373,7 @@ export const HomeClient: React.FC<HomeClientProps> = ({ bestsellers }) => {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-            {SAMPLE_TESTIMONIALS.map((review) => (
+            {settings.testimonials.map((review) => (
               <blockquote
                 key={review.id}
                 className="rounded-2xl bg-cream border border-ink/10 p-5 flex flex-col justify-between"

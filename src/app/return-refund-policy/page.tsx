@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { PolicyPageView } from '@/components/PolicyPageView';
-import { getPolicyByType } from '@/lib/cmsStore';
+import { getPolicyByType, getSiteSettings } from '@/lib/cmsStore';
 import { buildCanonicalUrl } from '@/lib/seo';
 
 export const dynamic = 'force-dynamic';
@@ -14,7 +14,10 @@ export const metadata: Metadata = {
 };
 
 export default async function ReturnRefundPolicyPage() {
-  const policy = await getPolicyByType('return-refund');
+  const [policy, settings] = await Promise.all([
+    getPolicyByType('return-refund'),
+    getSiteSettings()
+  ]);
   if (!policy) notFound();
-  return <PolicyPageView policy={policy} />;
+  return <PolicyPageView policy={policy} settings={settings} />;
 }

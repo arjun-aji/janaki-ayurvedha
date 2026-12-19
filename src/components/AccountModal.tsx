@@ -1,17 +1,33 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Heart, User, X } from 'lucide-react';
-import { PRODUCTS } from '@/data/products';
 import { useStore } from '@/context/StoreContext';
+import { fetchProducts } from '@/services/api';
+import { Product } from '@/types/store';
 
 export const AccountModal: React.FC = () => {
   const { isAccountOpen, setIsAccountOpen, wishlist } = useStore();
+  const [savedProducts, setSavedProducts] = useState<Product[]>([]);
+
+  useEffect(() => {
+    if (!isAccountOpen || wishlist.length === 0) {
+      setSavedProducts([]);
+      return;
+    }
+    let active = true;
+    fetchProducts().then((all) => {
+      if (active) {
+        setSavedProducts(all.filter((p) => wishlist.includes(p.id)));
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [isAccountOpen, wishlist]);
 
   if (!isAccountOpen) return null;
-
-  const savedProducts = PRODUCTS.filter((p) => wishlist.includes(p.id));
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center px-4">
@@ -54,7 +70,7 @@ export const AccountModal: React.FC = () => {
         <div>
           <div className="flex items-center gap-1.5 text-sm font-semibold text-ink mb-2.5">
             <Heart className="w-4 h-4 text-forest" />
-            <span>Saved Wishlist ({savedProducts.length})</span>
+            <span>Saved Wishlist ({wishlist.length})</span>
           </div>
 
           {savedProducts.length === 0 ? (

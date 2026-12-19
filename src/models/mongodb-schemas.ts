@@ -12,8 +12,10 @@
 
 export const MONGODB_COLLECTIONS = {
   PRODUCTS: 'products',
+  BRANDS: 'brands',
   BLOGS: 'blogs',
   POLICIES: 'policies',
+  SITE_SETTINGS: 'site_settings',
   ORDERS: 'orders',
   USERS: 'users'
 } as const;

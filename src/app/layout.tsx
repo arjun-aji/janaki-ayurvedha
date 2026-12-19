@@ -8,6 +8,7 @@ import { SearchModal } from '@/components/SearchModal';
 import { ToastContainer } from '@/components/ToastContainer';
 import { WhatsAppFloat } from '@/components/WhatsAppFloat';
 import { StoreProvider } from '@/context/StoreContext';
+import { getAllBrands, getSiteSettings } from '@/lib/cmsStore';
 import { buildOrganizationJsonLd } from '@/lib/seo';
 import './globals.css';
 
@@ -32,12 +33,13 @@ export const metadata: Metadata = {
     'Janaki Ayurvedha Store (Oushadhi) in Varkala, Kerala — Pure, traditional and authentic Ayurvedic formulations from Kottakkal, Arya Vaidya Sala, Vaidyaratnam, Dabur, Himalaya, Baidyanath, and Patanjali.'
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const orgJsonLd = buildOrganizationJsonLd();
+  const [brands, settings] = await Promise.all([getAllBrands(), getSiteSettings()]);
+  const orgJsonLd = buildOrganizationJsonLd(settings);
 
   return (
     <html lang="en" className={`${inter.variable} ${lora.variable}`}>
@@ -49,12 +51,12 @@ export default function RootLayout({
         <StoreProvider>
           <Header />
           <main className="flex-1">{children}</main>
-          <Footer />
+          <Footer brands={brands} settings={settings} />
           <CartDrawer />
           <SearchModal />
           <AccountModal />
           <ToastContainer />
-          <WhatsAppFloat />
+          <WhatsAppFloat whatsappUrl={settings.whatsappUrl} />
         </StoreProvider>
       </body>
     </html>

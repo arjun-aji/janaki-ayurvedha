@@ -1,10 +1,12 @@
 import React from 'react';
 import Link from 'next/link';
 import { Info, MessageCircle, Phone } from 'lucide-react';
-import { STORE_INFO } from '@/data/content';
-import { PolicyDocument } from '@/types/store';
+import { PolicyDocument, SiteSettings } from '@/types/store';
 
-export const PolicyPageView: React.FC<{ policy: PolicyDocument }> = ({ policy }) => {
+export const PolicyPageView: React.FC<{ policy: PolicyDocument; settings: SiteSettings }> = ({
+  policy,
+  settings
+}) => {
   return (
     <>
       <section className="bg-forest text-white py-11">
@@ -39,23 +41,22 @@ export const PolicyPageView: React.FC<{ policy: PolicyDocument }> = ({ policy })
           ))}
         </div>
 
-        {/* Cross-links & Store Support */}
         <div className="bg-white rounded-2xl border border-ink/10 p-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
           <div className="space-y-1">
             <h2 className="font-serif text-lg font-bold text-ink">
               Need assistance with an order?
             </h2>
             <p className="text-xs text-ink/65">
-              Reach {STORE_INFO.name}, {STORE_INFO.location} at{' '}
-              <a href={`tel:+${STORE_INFO.phoneRaw}`} className="text-forest font-semibold">
-                {STORE_INFO.phoneDisplay}
+              Reach {settings.name}, {settings.shortLocation} at{' '}
+              <a href={`tel:+${settings.phoneRaw}`} className="text-forest font-semibold">
+                {settings.phoneDisplay}
               </a>
               .
             </p>
           </div>
           <div className="flex flex-wrap gap-2.5">
             <a
-              href={STORE_INFO.whatsappUrl}
+              href={settings.whatsappUrl}
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-forest text-white text-xs font-semibold hover:bg-botanical"
@@ -64,7 +65,7 @@ export const PolicyPageView: React.FC<{ policy: PolicyDocument }> = ({ policy })
               WhatsApp Support
             </a>
             <a
-              href={`tel:+${STORE_INFO.phoneRaw}`}
+              href={`tel:+${settings.phoneRaw}`}
               className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-forest/25 text-forest text-xs font-semibold hover:bg-sage"
             >
               <Phone className="w-3.5 h-3.5" />

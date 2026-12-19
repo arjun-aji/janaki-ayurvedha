@@ -1,6 +1,3 @@
-import { BLOGS } from '@/data/blogs';
-import { BRANDS } from '@/data/brands';
-import { PRODUCTS } from '@/data/products';
 import { BlogArticle, Brand, CheckoutFormData, Product } from '@/types/store';
 
 export interface ProductQueryParams {
@@ -11,15 +8,19 @@ export interface ProductQueryParams {
 }
 
 export async function fetchBrands(): Promise<Brand[]> {
-  return Promise.resolve(BRANDS);
+  if (typeof window === 'undefined') return [];
+  try {
+    const res = await fetch('/api/brands', { cache: 'no-store' });
+    if (!res.ok) return [];
+    const data = (await res.json()) as { brands?: Brand[] };
+    return Array.isArray(data.brands) ? data.brands : [];
+  } catch {
+    return [];
+  }
 }
 
-/**
- * Fetches live products from `/api/products` on the client (reflecting Admin CMS changes),
- * falling back cleanly to local seed data when called outside a browser origin.
- */
 export async function fetchProducts(params: ProductQueryParams = {}): Promise<Product[]> {
-  let result: Product[] = [...PRODUCTS];
+  let result: Product[] = [];
 
   if (typeof window !== 'undefined') {
     try {
@@ -31,7 +32,7 @@ export async function fetchProducts(params: ProductQueryParams = {}): Promise<Pr
         }
       }
     } catch {
-      // Fallback to local seed
+      return [];
     }
   }
 
@@ -66,7 +67,7 @@ export async function fetchProducts(params: ProductQueryParams = {}): Promise<Pr
 }
 
 export async function fetchBlogs(category?: string, search?: string): Promise<BlogArticle[]> {
-  let result: BlogArticle[] = BLOGS.filter((b) => b.status === 'published');
+  let result: BlogArticle[] = [];
 
   if (typeof window !== 'undefined') {
     try {
@@ -78,7 +79,7 @@ export async function fetchBlogs(category?: string, search?: string): Promise<Bl
         }
       }
     } catch {
-      // Fallback to local seed
+      return [];
     }
   }
 

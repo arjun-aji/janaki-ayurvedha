@@ -1,16 +1,19 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { ArrowRight, CheckCircle2, Leaf, MapPin } from 'lucide-react';
-import { BRANDS } from '@/data/brands';
-import { STORE_INFO } from '@/data/content';
+import { getAllBrands, getSiteSettings } from '@/lib/cmsStore';
+
+export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
   title: 'About Janaki Ayurvedha Store | Oushadhi — Since 1992, Varkala',
   description:
-    'Rooted in the legacy of Janaki Ayurvedic Store since 1992, founded by Sri. Pushparajan in Varkala, Thiruvananthapuram, Kerala. Discover our 16 partner Ayurvedic brands.'
+    'Rooted in the legacy of Janaki Ayurvedic Store since 1992, founded by Sri. Pushparajan in Varkala, Thiruvananthapuram, Kerala. Discover our partner Ayurvedic brands.'
 };
 
-export default function AboutPage() {
+export default async function AboutPage() {
+  const [brands, settings] = await Promise.all([getAllBrands(false), getSiteSettings()]);
+
   return (
     <>
       <section className="bg-forest text-white py-12 sm:py-16">
@@ -19,12 +22,11 @@ export default function AboutPage() {
             SINCE 1992 • FOUNDED BY SRI. PUSHPARAJAN
           </p>
           <h1 className="font-serif text-3xl sm:text-5xl font-bold max-w-3xl leading-tight">
-            Rooted in the Legacy of Janaki Ayurvedha Store
+            Rooted in the Legacy of {settings.name}
           </h1>
           <p className="text-sm sm:text-base text-sage/85 mt-4 max-w-2xl leading-relaxed">
-            {STORE_INFO.legacy}. Located near Varkala Radhakrishnan Square in Thiruvananthapuram,
-            Kerala, we bring classical Kerala Oushadhi houses and trusted Indian Ayurvedic brands
-            together under one roof.
+            {settings.legacy}. Located at {settings.location}, we bring classical Kerala Oushadhi
+            houses and trusted Indian Ayurvedic brands together under one roof.
           </p>
         </div>
       </section>
@@ -36,7 +38,7 @@ export default function AboutPage() {
               Three Decades of Authentic Ayurvedic Stewardship
             </h2>
             <p className="text-sm sm:text-[15px] text-ink/80 leading-relaxed">
-              Founded by Sri. Pushparajan in 1992, {STORE_INFO.name} ({STORE_INFO.subtitle}) has
+              Founded by Sri. Pushparajan in 1992, {settings.name} ({settings.subtitle}) has
               served Varkala families, Ayurvedic practitioners, and visitors with classical
               Arishtams, Asavams, Kashayams, Churnas, Thailams, and wellness essentials.
             </p>
@@ -50,7 +52,7 @@ export default function AboutPage() {
             <ul className="space-y-2.5 pt-2 text-sm text-ink/85">
               {[
                 'Legacy dispensary established in 1992 in Varkala, Thiruvananthapuram',
-                '16 trusted Ayurvedic brands spanning Kerala Ashtavaidya & pan-Indian houses',
+                `${brands.length} curated Ayurvedic brands spanning Kerala Ashtavaidya & pan-Indian houses`,
                 'Responsible product information without exaggerated or unsupported medical claims'
               ].map((point) => (
                 <li key={point} className="flex items-start gap-2.5">
@@ -64,13 +66,13 @@ export default function AboutPage() {
           <div className="lg:col-span-6">
             <div className="rounded-2xl overflow-hidden bg-white border border-ink/10 p-3">
               <img
-                src={STORE_INFO.storeImage}
-                alt="Janaki Ayurvedha Store in Varkala, Thiruvananthapuram, Kerala"
+                src={settings.storeImage}
+                alt={`${settings.name} in ${settings.shortLocation}`}
                 className="w-full aspect-[4/3] object-cover rounded-xl"
               />
               <div className="pt-3 px-2 pb-1 flex flex-wrap items-center justify-between gap-2 text-xs text-ink/65">
-                <span className="font-semibold text-ink">{STORE_INFO.name} (Est. 1992)</span>
-                <span>Varkala, Thiruvananthapuram, Kerala</span>
+                <span className="font-semibold text-ink">{settings.name} (Est. 1992)</span>
+                <span>{settings.shortLocation}</span>
               </div>
             </div>
           </div>
@@ -82,14 +84,14 @@ export default function AboutPage() {
           <div className="flex items-center gap-2 mb-2 text-botanical">
             <Leaf className="w-4 h-4" />
             <span className="text-xs font-semibold uppercase tracking-wider">
-              16 Curated Partner Houses
+              {brands.length} Curated Partner Houses
             </span>
           </div>
           <h2 className="font-serif text-2xl sm:text-3xl font-bold text-ink mb-6">
             Ayurvedic Brands Available at Our Store
           </h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            {BRANDS.map((brand) => (
+            {brands.map((brand) => (
               <Link
                 key={brand.id}
                 href={`/shop?brand=${brand.id}`}
@@ -120,9 +122,9 @@ export default function AboutPage() {
             <div className="flex items-center gap-3">
               <MapPin className="w-5 h-5 text-limeaccent shrink-0" />
               <div>
-                <p className="font-serif text-lg font-bold">{STORE_INFO.name}</p>
+                <p className="font-serif text-lg font-bold">{settings.name}</p>
                 <p className="text-xs text-sage/85">
-                  {STORE_INFO.location} • {STORE_INFO.phoneDisplay}
+                  {settings.location} • {settings.phoneDisplay}
                 </p>
               </div>
             </div>

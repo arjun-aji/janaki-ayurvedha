@@ -1,5 +1,4 @@
-import { STORE_INFO } from '@/data/content';
-import { BlogArticle, Product } from '@/types/store';
+import { BlogArticle, Product, SiteSettings } from '@/types/store';
 
 export const SITE_URL =
   process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, '') || 'https://janakiayurvedha.example';
@@ -16,16 +15,17 @@ export function buildCanonicalUrl(path: string, customCanonical?: string): strin
   return `${SITE_URL}${cleanPath}`;
 }
 
-export function buildOrganizationJsonLd() {
+export function buildOrganizationJsonLd(settings?: SiteSettings) {
   return {
     '@context': 'https://schema.org',
     '@type': 'Store',
-    name: STORE_INFO.name,
-    alternateName: STORE_INFO.subtitle,
+    name: settings?.name || 'Janaki Ayurvedha Store',
+    alternateName: settings?.subtitle || 'Oushadhi',
     url: SITE_URL,
-    telephone: STORE_INFO.phoneDisplay,
+    telephone: settings?.phoneDisplay || '+91 81291 56167',
     address: {
       '@type': 'PostalAddress',
+      streetAddress: settings?.location,
       addressLocality: 'Varkala',
       addressRegion: 'Kerala',
       addressCountry: 'IN'
@@ -90,7 +90,7 @@ export function buildArticleJsonLd(article: BlogArticle) {
     },
     publisher: {
       '@type': 'Organization',
-      name: STORE_INFO.name
+      name: 'Janaki Ayurvedha Store'
     },
     mainEntityOfPage: {
       '@type': 'WebPage',

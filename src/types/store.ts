@@ -6,6 +6,44 @@ export interface Brand {
   established?: string;
   description: string;
   origin: string;
+  logoUrl?: string;
+  order?: number;
+  active?: boolean;
+}
+
+export interface HeroSlide {
+  eyebrow: string;
+  title: string;
+  description: string;
+  ctaLabel: string;
+  ctaTo: string;
+}
+
+export interface WhyChooseItem {
+  id: string;
+  title: string;
+  description: string;
+}
+
+export interface SiteSettings {
+  id: string;
+  name: string;
+  subtitle: string;
+  legacy: string;
+  location: string;
+  shortLocation: string;
+  phoneDisplay: string;
+  phoneRaw: string;
+  email: string;
+  storeImage: string;
+  whatsappUrl: string;
+  timingsPlaceholder: Array<{ day: string; hours: string }>;
+  licencePlaceholders: Array<{ label: string; value: string }>;
+  heroSlides: HeroSlide[];
+  whyChooseUs: WhyChooseItem[];
+  testimonials: Testimonial[];
+  faqs: FAQItem[];
+  updatedAt?: string;
 }
 
 export interface ProductVariant {

@@ -2,16 +2,32 @@ import { promises as fs } from 'fs';
 import path from 'path';
 import { Db } from 'mongodb';
 import { BLOGS } from '@/data/blogs';
+import { BRANDS } from '@/data/brands';
+import {
+  AYURVEDA_FAQS,
+  SAMPLE_TESTIMONIALS,
+  STORE_INFO,
+  WHY_CHOOSE_US
+} from '@/data/content';
 import { POLICIES } from '@/data/policies';
 import { PRODUCTS } from '@/data/products';
 import { getMongoDb, isMongoConfigured } from '@/lib/mongodb';
 import { MONGODB_COLLECTIONS } from '@/models/mongodb-schemas';
-import { BlogArticle, PolicyDocument, PolicyType, Product } from '@/types/store';
+import {
+  BlogArticle,
+  Brand,
+  PolicyDocument,
+  PolicyType,
+  Product,
+  SiteSettings
+} from '@/types/store';
 
 interface CmsDatabase {
+  brands: Brand[];
   products: Product[];
   blogs: BlogArticle[];
   policies: PolicyDocument[];
+  siteSettings: SiteSettings;
 }
 
 const DATA_DIR = path.join(process.cwd(), '.data');
@@ -20,11 +36,74 @@ const DB_FILE = path.join(DATA_DIR, 'cms-store.json');
 let memoryStore: CmsDatabase | null = null;
 let mongoSeededPromise: Promise<void> | null = null;
 
-function createSeedDatabase(): CmsDatabase {
+function createDefaultSiteSettings(): SiteSettings {
   return {
+    id: 'default',
+    name: STORE_INFO.name,
+    subtitle: STORE_INFO.subtitle,
+    legacy: STORE_INFO.legacy,
+    location: STORE_INFO.location,
+    shortLocation: STORE_INFO.shortLocation,
+    phoneDisplay: STORE_INFO.phoneDisplay,
+    phoneRaw: STORE_INFO.phoneRaw,
+    email: STORE_INFO.email,
+    storeImage: STORE_INFO.storeImage,
+    whatsappUrl: STORE_INFO.whatsappUrl,
+    timingsPlaceholder: STORE_INFO.timingsPlaceholder,
+    licencePlaceholders: STORE_INFO.licencePlaceholders,
+    heroSlides: [
+      {
+        eyebrow: 'AUTHENTIC AYURVEDHA',
+        title: 'Timeless Healing for Modern Living',
+        description:
+          'Pure, traditional and effective Ayurvedic formulations for a healthier, balanced life.',
+        ctaLabel: 'Shop Now',
+        ctaTo: '/shop'
+      },
+      {
+        eyebrow: 'KERALA OUSHADHI TRADITION',
+        title: 'Classical Formulations, Trusted Houses',
+        description:
+          'Explore Vaidyaratnam, Oushadhi, Sreedhareeyam, Nagarjuna, Santhigiri, SNA Oushadhasala, and Dhootapapeshwar.',
+        ctaLabel: 'Browse Brands',
+        ctaTo: '/shop'
+      },
+      {
+        eyebrow: 'VARKALA, KERALA',
+        title: 'Rooted in Botanical Purity',
+        description:
+          'Carefully stored herbal oils, churnas, and rasayanas curated for everyday household wellness.',
+        ctaLabel: 'Explore Bestsellers',
+        ctaTo: '/shop'
+      },
+      {
+        eyebrow: 'THE AYURVEDA WAY',
+        title: 'Simple Rituals for Balanced Living',
+        description:
+          'Discover traditional wisdom and educational Ayurvedic articles tailored to daily routines.',
+        ctaLabel: 'Explore Knowledge',
+        ctaTo: '/blogs'
+      }
+    ],
+    whyChooseUs: WHY_CHOOSE_US,
+    testimonials: SAMPLE_TESTIMONIALS,
+    faqs: AYURVEDA_FAQS,
+    updatedAt: new Date().toISOString()
+  };
+}
+
+function createSeedDatabase(): CmsDatabase {
+  const orderedBrands = BRANDS.map((b, idx) => ({
+    ...b,
+    order: b.order ?? idx + 1,
+    active: b.active ?? true
+  }));
+  return {
+    brands: orderedBrands,
     products: JSON.parse(JSON.stringify(PRODUCTS)) as Product[],
     blogs: JSON.parse(JSON.stringify(BLOGS)) as BlogArticle[],
-    policies: JSON.parse(JSON.stringify(POLICIES)) as PolicyDocument[]
+    policies: JSON.parse(JSON.stringify(POLICIES)) as PolicyDocument[],
+    siteSettings: createDefaultSiteSettings()
   };
 }
 
@@ -38,17 +117,42 @@ async function ensureMongoSeeded(db: Db): Promise<void> {
   if (mongoSeededPromise) return mongoSeededPromise;
 
   mongoSeededPromise = (async () => {
+    const brandsCol = db.collection(MONGODB_COLLECTIONS.BRANDS);
     const productsCol = db.collection(MONGODB_COLLECTIONS.PRODUCTS);
     const blogsCol = db.collection(MONGODB_COLLECTIONS.BLOGS);
     const policiesCol = db.collection(MONGODB_COLLECTIONS.POLICIES);
+    const settingsCol = db.collection(MONGODB_COLLECTIONS.SITE_SETTINGS);
 
-    const [pCount, bCount, polCount] = await Promise.all([
+    const [brCount, pCount, bCount, polCount, setCount] = await Promise.all([
+      brandsCol.countDocuments(),
       productsCol.countDocuments(),
       blogsCol.countDocuments(),
-      policiesCol.countDocuments()
+      policiesCol.countDocuments(),
+      settingsCol.countDocuments()
     ]);
 
     const seed = createSeedDatabase();
+
+    if (brCount === 0 && seed.brands.length > 0) {
+      await brandsCol.insertMany(seed.brands);
+    } else if (brCount > 0) {
+      // Backfill order & active on pre-existing brand docs if missing
+      const existingBrands = await brandsCol.find({}).toArray();
+      for (let i = 0; i < existingBrands.length; i++) {
+        const b = existingBrands[i];
+        if (b.order === undefined || b.active === undefined) {
+          await brandsCol.updateOne(
+            { _id: b._id },
+            {
+              $set: {
+                order: b.order ?? i + 1,
+                active: b.active ?? true
+              }
+            }
+          );
+        }
+      }
+    }
 
     if (pCount === 0 && seed.products.length > 0) {
       await productsCol.insertMany(seed.products);
@@ -59,14 +163,20 @@ async function ensureMongoSeeded(db: Db): Promise<void> {
     if (polCount === 0 && seed.policies.length > 0) {
       await policiesCol.insertMany(seed.policies);
     }
+    if (setCount === 0) {
+      await settingsCol.insertOne({ ...seed.siteSettings });
+    }
 
-    // Ensure unique lookup indexes (best-effort)
     await Promise.allSettled([
+      brandsCol.createIndex({ id: 1 }, { unique: true }),
+      brandsCol.createIndex({ slug: 1 }, { unique: true }),
+      brandsCol.createIndex({ order: 1 }),
       productsCol.createIndex({ slug: 1 }, { unique: true }),
       productsCol.createIndex({ id: 1 }, { unique: true }),
       blogsCol.createIndex({ slug: 1 }, { unique: true }),
       blogsCol.createIndex({ id: 1 }, { unique: true }),
-      policiesCol.createIndex({ type: 1 }, { unique: true })
+      policiesCol.createIndex({ type: 1 }, { unique: true }),
+      settingsCol.createIndex({ id: 1 }, { unique: true })
     ]);
   })().catch((err) => {
     mongoSeededPromise = null;
@@ -91,10 +201,18 @@ async function getReadyMongoDb(): Promise<Db | null> {
 async function readLocalDb(): Promise<CmsDatabase> {
   try {
     const raw = await fs.readFile(DB_FILE, 'utf-8');
-    const parsed = JSON.parse(raw) as CmsDatabase;
+    const parsed = JSON.parse(raw) as Partial<CmsDatabase>;
     if (parsed.products && parsed.blogs && parsed.policies) {
-      memoryStore = parsed;
-      return parsed;
+      const seed = createSeedDatabase();
+      const full: CmsDatabase = {
+        brands: parsed.brands || seed.brands,
+        products: parsed.products,
+        blogs: parsed.blogs,
+        policies: parsed.policies,
+        siteSettings: parsed.siteSettings || seed.siteSettings
+      };
+      memoryStore = full;
+      return full;
     }
   } catch {
     // Initialize from seed if missing
@@ -125,6 +243,149 @@ export function slugify(input: string): string {
     .replace(/[^a-z0-9\s-]/g, '')
     .replace(/\s+/g, '-')
     .replace(/-+/g, '-');
+}
+
+// ---------- Brands ----------
+
+export async function getAllBrands(includeInactive = false): Promise<Brand[]> {
+  const mongoDb = await getReadyMongoDb();
+  if (mongoDb) {
+    const filter = includeInactive ? {} : { active: { $ne: false } };
+    const docs = await mongoDb
+      .collection(MONGODB_COLLECTIONS.BRANDS)
+      .find(filter)
+      .sort({ order: 1, name: 1 })
+      .toArray();
+    return docs.map((d) => stripMongoId(d) as unknown as Brand);
+  }
+
+  const db = await readLocalDb();
+  const list = includeInactive ? db.brands : db.brands.filter((b) => b.active !== false);
+  return [...list].sort((a, b) => (a.order ?? 999) - (b.order ?? 999));
+}
+
+export async function createBrand(input: Omit<Brand, 'id'>): Promise<Brand> {
+  const mongoDb = await getReadyMongoDb();
+  const baseSlug = slugify(input.slug || input.name) || `brand-${Date.now()}`;
+
+  if (mongoDb) {
+    const col = mongoDb.collection(MONGODB_COLLECTIONS.BRANDS);
+    const exists = await col.findOne({ $or: [{ slug: baseSlug }, { id: baseSlug }] });
+    const uniqueId = exists ? `${baseSlug}-${Date.now().toString().slice(-4)}` : baseSlug;
+    const count = await col.countDocuments();
+
+    const created: Brand = {
+      ...input,
+      id: uniqueId,
+      slug: uniqueId,
+      order: input.order ?? count + 1,
+      active: input.active ?? true
+    };
+    await col.insertOne({ ...created });
+    return created;
+  }
+
+  const db = await readLocalDb();
+  const exists = db.brands.some((b) => b.slug === baseSlug || b.id === baseSlug);
+  const uniqueId = exists ? `${baseSlug}-${Date.now().toString().slice(-4)}` : baseSlug;
+  const created: Brand = {
+    ...input,
+    id: uniqueId,
+    slug: uniqueId,
+    order: input.order ?? db.brands.length + 1,
+    active: input.active ?? true
+  };
+  db.brands.push(created);
+  await writeLocalDb(db);
+  return created;
+}
+
+export async function updateBrand(id: string, patch: Partial<Brand>): Promise<Brand | null> {
+  const mongoDb = await getReadyMongoDb();
+  if (mongoDb) {
+    const col = mongoDb.collection(MONGODB_COLLECTIONS.BRANDS);
+    const currentDoc = await col.findOne({ id });
+    if (!currentDoc) return null;
+
+    const current = stripMongoId(currentDoc) as unknown as Brand;
+    const updated: Brand = {
+      ...current,
+      ...patch,
+      id: current.id,
+      slug: patch.slug ? slugify(patch.slug) : current.slug
+    };
+    await col.replaceOne({ id }, updated);
+
+    if (patch.name && patch.name !== current.name) {
+      await mongoDb
+        .collection(MONGODB_COLLECTIONS.PRODUCTS)
+        .updateMany({ brandId: id }, { $set: { brandName: patch.name } });
+    }
+    return updated;
+  }
+
+  const db = await readLocalDb();
+  const idx = db.brands.findIndex((b) => b.id === id);
+  if (idx === -1) return null;
+
+  const current = db.brands[idx];
+  const updated: Brand = {
+    ...current,
+    ...patch,
+    id: current.id,
+    slug: patch.slug ? slugify(patch.slug) : current.slug
+  };
+  db.brands[idx] = updated;
+  if (patch.name && patch.name !== current.name) {
+    db.products = db.products.map((p) =>
+      p.brandId === id ? { ...p, brandName: patch.name! } : p
+    );
+  }
+  await writeLocalDb(db);
+  return updated;
+}
+
+export async function reorderBrands(orderedIds: string[]): Promise<Brand[]> {
+  const mongoDb = await getReadyMongoDb();
+  if (mongoDb) {
+    const col = mongoDb.collection(MONGODB_COLLECTIONS.BRANDS);
+    const bulkOps = orderedIds.map((id, index) => ({
+      updateOne: {
+        filter: { id },
+        update: { $set: { order: index + 1 } }
+      }
+    }));
+    if (bulkOps.length > 0) {
+      await col.bulkWrite(bulkOps);
+    }
+    return getAllBrands(true);
+  }
+
+  const db = await readLocalDb();
+  const orderLookup = new Map(orderedIds.map((id, index) => [id, index + 1]));
+  db.brands = db.brands
+    .map((b) => ({
+      ...b,
+      order: orderLookup.get(b.id) ?? b.order ?? 999
+    }))
+    .sort((a, b) => (a.order ?? 999) - (b.order ?? 999));
+  await writeLocalDb(db);
+  return db.brands;
+}
+
+export async function deleteBrand(id: string): Promise<boolean> {
+  const mongoDb = await getReadyMongoDb();
+  if (mongoDb) {
+    const res = await mongoDb.collection(MONGODB_COLLECTIONS.BRANDS).deleteOne({ id });
+    return res.deletedCount > 0;
+  }
+
+  const db = await readLocalDb();
+  const next = db.brands.filter((b) => b.id !== id);
+  if (next.length === db.brands.length) return false;
+  db.brands = next;
+  await writeLocalDb(db);
+  return true;
 }
 
 // ---------- Products ----------
@@ -521,6 +782,51 @@ export async function updatePolicy(
     updatedAt: new Date().toISOString().slice(0, 10)
   };
   db.policies[idx] = updated;
+  await writeLocalDb(db);
+  return updated;
+}
+
+// ---------- Site Settings (Dynamic Store Info, Hero Slides, Testimonials, FAQs) ----------
+
+export async function getSiteSettings(): Promise<SiteSettings> {
+  const mongoDb = await getReadyMongoDb();
+  if (mongoDb) {
+    const doc = await mongoDb
+      .collection(MONGODB_COLLECTIONS.SITE_SETTINGS)
+      .findOne({ id: 'default' });
+    if (doc) return stripMongoId(doc) as unknown as SiteSettings;
+    const fallback = createDefaultSiteSettings();
+    await mongoDb.collection(MONGODB_COLLECTIONS.SITE_SETTINGS).insertOne({ ...fallback });
+    return fallback;
+  }
+
+  const db = await readLocalDb();
+  return db.siteSettings;
+}
+
+export async function updateSiteSettings(patch: Partial<SiteSettings>): Promise<SiteSettings> {
+  const mongoDb = await getReadyMongoDb();
+  if (mongoDb) {
+    const col = mongoDb.collection(MONGODB_COLLECTIONS.SITE_SETTINGS);
+    const current = await getSiteSettings();
+    const updated: SiteSettings = {
+      ...current,
+      ...patch,
+      id: 'default',
+      updatedAt: new Date().toISOString()
+    };
+    await col.replaceOne({ id: 'default' }, updated, { upsert: true });
+    return updated;
+  }
+
+  const db = await readLocalDb();
+  const updated: SiteSettings = {
+    ...db.siteSettings,
+    ...patch,
+    id: 'default',
+    updatedAt: new Date().toISOString()
+  };
+  db.siteSettings = updated;
   await writeLocalDb(db);
   return updated;
 }

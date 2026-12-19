@@ -1,11 +1,15 @@
 import React from 'react';
 import Link from 'next/link';
 import { MapPin, MessageCircle, Phone } from 'lucide-react';
-import { BRANDS } from '@/data/brands';
-import { STORE_INFO } from '@/data/content';
+import { Brand, SiteSettings } from '@/types/store';
 import { BrandMark } from './BrandMark';
 
-export const Footer: React.FC = () => {
+interface FooterProps {
+  brands: Brand[];
+  settings: SiteSettings;
+}
+
+export const Footer: React.FC<FooterProps> = ({ brands, settings }) => {
   return (
     <footer className="bg-forest text-sage border-t border-botanical/40">
       <div className="max-w-[1260px] mx-auto px-4 sm:px-7 py-12 sm:py-14">
@@ -15,12 +19,11 @@ export const Footer: React.FC = () => {
               <BrandMark inverted />
             </Link>
             <p className="text-sm text-sage/80 leading-relaxed max-w-xs">
-              Traditional Ayurvedic dispensary in Varkala, Kerala offering curated classical
-              formulations from trusted Indian Vaidyasalas and wellness houses.
+              {settings.legacy}. Traditional Ayurvedic dispensary in {settings.shortLocation}.
             </p>
             <div className="mt-5 flex items-center gap-3">
               <a
-                href={STORE_INFO.whatsappUrl}
+                href={settings.whatsappUrl}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-limeaccent text-forest text-xs font-semibold hover:bg-limeaccent/90 transition-colors"
@@ -45,8 +48,13 @@ export const Footer: React.FC = () => {
                 </Link>
               </li>
               <li>
+                <Link href="/blogs" className="hover:text-limeaccent transition-colors">
+                  Ayurveda Knowledge
+                </Link>
+              </li>
+              <li>
                 <Link href="/about" className="hover:text-limeaccent transition-colors">
-                  About Janaki Ayurvedha Store
+                  About {settings.name}
                 </Link>
               </li>
               <li>
@@ -61,7 +69,7 @@ export const Footer: React.FC = () => {
               </li>
               <li>
                 <Link href="/contact" className="hover:text-limeaccent transition-colors">
-                  Contact & Store Details
+                  Contact &amp; Store Details
                 </Link>
               </li>
             </ul>
@@ -70,7 +78,7 @@ export const Footer: React.FC = () => {
           <div>
             <h3 className="font-serif text-base font-semibold text-white mb-4">Trusted Brands</h3>
             <ul className="space-y-2 text-sm text-sage/80">
-              {BRANDS.map((b) => (
+              {brands.slice(0, 8).map((b) => (
                 <li key={b.id}>
                   <Link
                     href={`/shop?brand=${b.id}`}
@@ -85,20 +93,20 @@ export const Footer: React.FC = () => {
 
           <div>
             <h3 className="font-serif text-base font-semibold text-white mb-4">
-              Store & Support
+              Store &amp; Support
             </h3>
             <ul className="space-y-3 text-sm text-sage/85">
               <li className="flex items-start gap-2.5">
                 <MapPin className="w-4 h-4 text-limeaccent shrink-0 mt-0.5" />
-                <span>{STORE_INFO.location}</span>
+                <span>{settings.location}</span>
               </li>
               <li className="flex items-center gap-2.5">
                 <Phone className="w-4 h-4 text-limeaccent shrink-0" />
                 <a
-                  href={`tel:+${STORE_INFO.phoneRaw}`}
+                  href={`tel:+${settings.phoneRaw}`}
                   className="hover:text-limeaccent transition-colors"
                 >
-                  {STORE_INFO.phoneDisplay}
+                  {settings.phoneDisplay}
                 </a>
               </li>
             </ul>
@@ -127,10 +135,10 @@ export const Footer: React.FC = () => {
 
         <div className="mt-10 pt-6 border-t border-white/10 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-sage/65">
           <p>
-            © {new Date().getFullYear()} {STORE_INFO.name} ({STORE_INFO.subtitle}). All rights
+            © {new Date().getFullYear()} {settings.name} ({settings.subtitle}). All rights
             reserved.
           </p>
-          <p>Social handles & verified store licence numbers to be updated by client.</p>
+          <p>Managed dynamically via {settings.name} CMS.</p>
         </div>
       </div>
     </footer>

@@ -2,7 +2,9 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { ArrowRight, Leaf, Sparkles } from 'lucide-react';
 import { AyurvedaFaqClient } from '@/components/AyurvedaFaqClient';
-import { AYURVEDA_FAQS } from '@/data/content';
+import { getSiteSettings } from '@/lib/cmsStore';
+
+export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
   title: 'The Ayurveda Way — Educational Guide',
@@ -10,7 +12,9 @@ export const metadata: Metadata = {
     'Explore the foundations of Ayurveda, traditional Kerala Tailam and Rasayana practices, natural botanical ingredients, and frequently asked questions.'
 };
 
-export default function AyurvedaPage() {
+export default async function AyurvedaPage() {
+  const settings = await getSiteSettings();
+
   return (
     <>
       <section className="relative bg-forest text-white py-12 sm:py-16 overflow-hidden">
@@ -127,7 +131,7 @@ export default function AyurvedaPage() {
             </p>
           </div>
 
-          <AyurvedaFaqClient faqs={AYURVEDA_FAQS} />
+          <AyurvedaFaqClient faqs={settings.faqs} />
 
           <div className="mt-10 text-center">
             <Link

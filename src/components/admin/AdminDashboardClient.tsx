@@ -6,30 +6,35 @@ import {
   BookOpen,
   ExternalLink,
   FileText,
+  Layers,
   Lock,
   LogOut,
   Package,
   Plus,
   Save,
+  Settings,
   Trash2,
   Upload
 } from 'lucide-react';
+import { BrandsManagerPanel } from '@/components/admin/BrandsManagerPanel';
 import { RichTextEditor } from '@/components/admin/RichTextEditor';
+import { SiteSettingsPanel } from '@/components/admin/SiteSettingsPanel';
 import { useStore } from '@/context/StoreContext';
-import { BRANDS } from '@/data/brands';
 import {
   BlogArticle,
   BlogStatus,
+  Brand,
   IngredientDetail,
   PolicyDocument,
   PolicySection,
   PolicyType,
   Product,
   ProductStatus,
+  SiteSettings,
   StockStatus
 } from '@/types/store';
 
-type AdminTab = 'products' | 'blogs' | 'policies';
+type AdminTab = 'products' | 'brands' | 'blogs' | 'policies' | 'settings';
 
 interface ProductFormState {
   id?: string;
@@ -48,6 +53,7 @@ interface ProductFormState {
   status: ProductStatus;
   featured: boolean;
   bestseller: boolean;
+  popularity: string;
   image: string;
   gallery: string[];
   mainIngredients: string;
@@ -98,11 +104,11 @@ interface BlogFormState {
   relatedProductIds: string[];
 }
 
-function emptyProductForm(): ProductFormState {
+function emptyProductForm(defaultBrandId = ''): ProductFormState {
   return {
     name: '',
     slug: '',
-    brandId: BRANDS[0].id,
+    brandId: defaultBrandId,
     category: 'Classical Churnas',
     shortDescription: '',
     fullDescription: '',
@@ -115,6 +121,7 @@ function emptyProductForm(): ProductFormState {
     status: 'active',
     featured: false,
     bestseller: false,
+    popularity: '90',
     image: '/assets/product-chyawanprash.jpg',
     gallery: ['/assets/product-chyawanprash.jpg'],
     mainIngredients: '',
@@ -175,13 +182,15 @@ export const AdminDashboardClient: React.FC = () => {
   const [authError, setAuthError] = useState('');
   const [activeTab, setActiveTab] = useState<AdminTab>('products');
 
+  const [brands, setBrands] = useState<Brand[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [blogs, setBlogs] = useState<BlogArticle[]>([]);
   const [policies, setPolicies] = useState<PolicyDocument[]>([]);
+  const [siteSettings, setSiteSettings] = useState<SiteSettings | null>(null);
   const [loadingData, setLoadingData] = useState(false);
 
   // Forms
-  const [productForm, setProductForm] = useState<ProductFormState>(emptyProductForm);
+  const [productForm, setProductForm] = useState<ProductFormState>(() => emptyProductForm());
   const [galleryInput, setGalleryInput] = useState('');
   const [savingProduct, setSavingProduct] = useState(false);
 
@@ -195,12 +204,21 @@ export const AdminDashboardClient: React.FC = () => {
   const loadAllCmsData = useCallback(async () => {
     setLoadingData(true);
     try {
-      const [prodRes, blogRes, polRes] = await Promise.all([
+      const [brandRes, prodRes, blogRes, polRes, setRes] = await Promise.all([
+        fetch('/api/brands?includeInactive=true', { cache: 'no-store' }),
         fetch('/api/products?includeAll=true', { cache: 'no-store' }),
         fetch('/api/blogs?includeDrafts=true', { cache: 'no-store' }),
-        fetch('/api/policies', { cache: 'no-store' })
+        fetch('/api/policies', { cache: 'no-store' }),
+        fetch('/api/settings', { cache: 'no-store' })
       ]);
 
+      if (brandRes.ok) {
+        const d = (await brandRes.json()) as { brands: Brand[] };
+        setBrands(d.brands);
+        if (d.brands.length > 0) {
+          setProductForm((prev) => (prev.brandId ? prev : { ...prev, brandId: d.brands[0].id }));
+        }
+      }
       if (prodRes.ok) {
         const d = (await prodRes.json()) as { products: Product[] };
         setProducts(d.products);
@@ -214,6 +232,10 @@ export const AdminDashboardClient: React.FC = () => {
         setPolicies(d.policies);
         const activePol = d.policies.find((p) => p.type === selectedPolicyType) ?? d.policies[0];
         if (activePol) setPolicyDraft(activePol);
+      }
+      if (setRes.ok) {
+        const d = (await setRes.json()) as { settings: SiteSettings };
+        setSiteSettings(d.settings);
       }
     } finally {
       setLoadingData(false);
@@ -315,6 +337,7 @@ export const AdminDashboardClient: React.FC = () => {
       status: p.status,
       featured: Boolean(p.featured),
       bestseller: Boolean(p.bestseller),
+      popularity: String(p.popularity ?? 80),
       image: p.image,
       gallery: p.gallery.length ? p.gallery : [p.image],
       mainIngredients: p.mainIngredients || '',
@@ -417,7 +440,7 @@ export const AdminDashboardClient: React.FC = () => {
         linkedBlogId = createdBlogData.blog.id;
       }
 
-      const brandObj = BRANDS.find((b) => b.id === productForm.brandId);
+      const brandObj = brands.find((b) => b.id === productForm.brandId);
       const payload = {
         name: productForm.name.trim(),
         slug: productForm.slug.trim() || productForm.name.trim(),
@@ -436,6 +459,7 @@ export const AdminDashboardClient: React.FC = () => {
         status: productForm.status,
         featured: productForm.featured,
         bestseller: productForm.bestseller,
+        popularity: Number(productForm.popularity) || 80,
         image: productForm.image.trim() || '/assets/product-chyawanprash.jpg',
         gallery: productForm.gallery.length
           ? productForm.gallery
@@ -490,7 +514,7 @@ export const AdminDashboardClient: React.FC = () => {
       }
 
       showToast(productForm.id ? 'Product updated successfully' : 'New product published');
-      setProductForm(emptyProductForm());
+      setProductForm(emptyProductForm(brands[0]?.id || ''));
       await loadAllCmsData();
     } finally {
       setSavingProduct(false);
@@ -502,7 +526,7 @@ export const AdminDashboardClient: React.FC = () => {
     const res = await fetch(`/api/products/${id}`, { method: 'DELETE' });
     if (res.ok) {
       showToast('Product deleted', 'info');
-      if (productForm.id === id) setProductForm(emptyProductForm());
+      if (productForm.id === id) setProductForm(emptyProductForm(brands[0]?.id || ''));
       loadAllCmsData();
     }
   };
@@ -712,8 +736,10 @@ export const AdminDashboardClient: React.FC = () => {
       <div className="flex flex-wrap gap-2 border-b border-ink/10 pb-3">
         {[
           { id: 'products', label: `Products (${products.length})`, icon: Package },
+          { id: 'brands', label: `Brands & Order (${brands.length})`, icon: Layers },
           { id: 'blogs', label: `Educational Blogs (${blogs.length})`, icon: BookOpen },
-          { id: 'policies', label: 'Store Policies', icon: FileText }
+          { id: 'policies', label: 'Store Policies', icon: FileText },
+          { id: 'settings', label: 'Site & Hero Settings', icon: Settings }
         ].map((tab) => {
           const Icon = tab.icon;
           const active = activeTab === tab.id;
@@ -752,7 +778,7 @@ export const AdminDashboardClient: React.FC = () => {
               {productForm.id && (
                 <button
                   type="button"
-                  onClick={() => setProductForm(emptyProductForm())}
+                  onClick={() => setProductForm(emptyProductForm(brands[0]?.id || ''))}
                   className="text-xs font-semibold text-forest hover:underline"
                 >
                   + Create New Instead
@@ -798,7 +824,7 @@ export const AdminDashboardClient: React.FC = () => {
                     onChange={(e) => setProductForm({ ...productForm, brandId: e.target.value })}
                     className="w-full px-3 py-2 rounded-xl border border-ink/15 text-sm bg-white"
                   >
-                    {BRANDS.map((b) => (
+                    {brands.map((b) => (
                       <option key={b.id} value={b.id}>
                         {b.name}
                       </option>
@@ -955,6 +981,19 @@ export const AdminDashboardClient: React.FC = () => {
                     className="accent-forest"
                   />
                   Show &ldquo;Bestseller&rdquo; Badge
+                </label>
+                <label className="inline-flex items-center gap-2">
+                  <span>Display Priority:</span>
+                  <input
+                    type="number"
+                    min={1}
+                    max={999}
+                    value={productForm.popularity}
+                    onChange={(e) =>
+                      setProductForm({ ...productForm, popularity: e.target.value })
+                    }
+                    className="w-16 px-2 py-1 rounded-lg border border-ink/15 text-xs"
+                  />
                 </label>
               </div>
             </div>
@@ -1905,6 +1944,24 @@ export const AdminDashboardClient: React.FC = () => {
             </form>
           )}
         </div>
+      )}
+
+      {/* ==================== TAB 4: BRANDS & DISPLAY ORDER ==================== */}
+      {activeTab === 'brands' && (
+        <BrandsManagerPanel
+          brands={brands}
+          onRefresh={loadAllCmsData}
+          onUploadImage={handleLocalFileUpload}
+        />
+      )}
+
+      {/* ==================== TAB 5: SITE & CONTENT SETTINGS ==================== */}
+      {activeTab === 'settings' && siteSettings && (
+        <SiteSettingsPanel
+          initialSettings={siteSettings}
+          onRefresh={loadAllCmsData}
+          onUploadImage={handleLocalFileUpload}
+        />
       )}
     </div>
   );

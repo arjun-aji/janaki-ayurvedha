@@ -1,14 +1,18 @@
 import type { Metadata } from 'next';
 import React, { Suspense } from 'react';
 import { ShopClient } from '@/components/ShopClient';
+import { getAllBrands } from '@/lib/cmsStore';
+
+export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
   title: 'Shop Ayurvedic Formulations',
   description:
-    'Browse authentic Ayurvedic products from Kottakkal Ayurveda, Arya Vaidya Sala, Vaidyaratnam, Dabur, Himalaya, Baidyanath, and Patanjali.'
+    'Browse authentic Ayurvedic products from Vaidyaratnam, Oushadhi, Sreedhareeyam, Nagarjuna, Santhigiri, SNA Oushadhasala, Dhootapapeshwar, Himalaya, and more.'
 };
 
-export default function ShopPage() {
+export default async function ShopPage() {
+  const brands = await getAllBrands();
   return (
     <Suspense
       fallback={
@@ -17,7 +21,7 @@ export default function ShopPage() {
         </div>
       }
     >
-      <ShopClient />
+      <ShopClient brands={brands} />
     </Suspense>
   );
 }

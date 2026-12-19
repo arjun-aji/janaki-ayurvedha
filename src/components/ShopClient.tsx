@@ -4,13 +4,12 @@ import React, { useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Filter, Search, SlidersHorizontal, X } from 'lucide-react';
 import { ProductCard } from '@/components/ProductCard';
-import { BRANDS } from '@/data/brands';
 import { fetchProducts } from '@/services/api';
-import { Product } from '@/types/store';
+import { Brand, Product } from '@/types/store';
 
 const PAGE_SIZE = 12;
 
-export const ShopClient: React.FC = () => {
+export const ShopClient: React.FC<{ brands: Brand[] }> = ({ brands }) => {
   const searchParams = useSearchParams();
   const router = useRouter();
 
@@ -69,7 +68,7 @@ export const ShopClient: React.FC = () => {
   };
 
   const visibleProducts = products.slice(0, visibleCount);
-  const activeBrandObj = BRANDS.find((b) => b.id === selectedBrand);
+  const activeBrandObj = brands.find((b) => b.id === selectedBrand);
 
   const FilterPanel = (
     <div className="space-y-6">
@@ -87,7 +86,7 @@ export const ShopClient: React.FC = () => {
           >
             All Brands
           </button>
-          {BRANDS.map((brand) => (
+          {brands.map((brand) => (
             <button
               key={brand.id}
               type="button"
