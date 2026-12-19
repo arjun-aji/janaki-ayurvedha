@@ -33,7 +33,10 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
   };
 
   const insertImagePrompt = () => {
-    const url = window.prompt('Enter image URL (e.g. /assets/ayurveda-way.jpg):', '/assets/ayurveda-way.jpg');
+    const url = window.prompt(
+      'Enter image URL (e.g. https://pub-a948265a0c83439785a702f698d4b25b.r2.dev/site/ayurveda-way.jpg):',
+      'https://pub-a948265a0c83439785a702f698d4b25b.r2.dev/site/ayurveda-way.jpg'
+    );
     if (url && url.trim()) {
       exec('insertHTML', `<img src="${url.trim()}" alt="Ayurvedic illustration" />`);
     }

@@ -39,7 +39,9 @@ export async function POST(request: Request) {
       title: body.title.trim(),
       slug: body.slug?.trim() || body.title.trim(),
       category: body.category?.trim() || 'Ayurveda Knowledge',
-      featuredImage: body.featuredImage?.trim() || '/assets/ayurveda-way.jpg',
+      featuredImage:
+        body.featuredImage?.trim() ||
+        'https://pub-a948265a0c83439785a702f698d4b25b.r2.dev/site/ayurveda-way.jpg',
       shortIntro:
         body.shortIntro?.trim() ||
         'Educational guide prepared by Janaki Ayurvedha Store.',

@@ -54,10 +54,15 @@ export async function POST(request: Request) {
       featured: Boolean(body.featured),
       bestseller: Boolean(body.bestseller),
       popularity: body.popularity ?? 80,
-      image: body.image?.trim() || '/assets/product-chyawanprash.jpg',
+      image:
+        body.image?.trim() ||
+        'https://pub-a948265a0c83439785a702f698d4b25b.r2.dev/site/product-chyawanprash.jpg',
       gallery: body.gallery?.length
         ? body.gallery
-        : [body.image?.trim() || '/assets/product-chyawanprash.jpg'],
+        : [
+            body.image?.trim() ||
+              'https://pub-a948265a0c83439785a702f698d4b25b.r2.dev/site/product-chyawanprash.jpg'
+          ],
       variants: body.variants || [],
       mainIngredients: body.mainIngredients?.trim(),
       ingredientsDetails: body.ingredientsDetails || [],

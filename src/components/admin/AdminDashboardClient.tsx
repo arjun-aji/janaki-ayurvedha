@@ -122,8 +122,8 @@ function emptyProductForm(defaultBrandId = ''): ProductFormState {
     featured: false,
     bestseller: false,
     popularity: '90',
-    image: '/assets/product-chyawanprash.jpg',
-    gallery: ['/assets/product-chyawanprash.jpg'],
+    image: 'https://pub-a948265a0c83439785a702f698d4b25b.r2.dev/site/product-chyawanprash.jpg',
+    gallery: ['https://pub-a948265a0c83439785a702f698d4b25b.r2.dev/site/product-chyawanprash.jpg'],
     mainIngredients: '',
     ingredientsDetails: [],
     indications: '',
@@ -143,7 +143,7 @@ function emptyProductForm(defaultBrandId = ''): ProductFormState {
     newBlogTitle: '',
     newBlogSlug: '',
     newBlogCategory: 'Classical Formulations',
-    newBlogImage: '/assets/ayurveda-way.jpg',
+    newBlogImage: 'https://pub-a948265a0c83439785a702f698d4b25b.r2.dev/site/ayurveda-way.jpg',
     newBlogShortIntro: '',
     newBlogContent:
       '<h2>Overview</h2><p>Provide client-approved educational context, traditional ingredients, and safety precautions here.</p>',
@@ -160,7 +160,7 @@ function emptyBlogForm(): BlogFormState {
     title: '',
     slug: '',
     category: 'Classical Formulations',
-    featuredImage: '/assets/ayurveda-way.jpg',
+    featuredImage: 'https://pub-a948265a0c83439785a702f698d4b25b.r2.dev/site/ayurveda-way.jpg',
     shortIntro: '',
     content:
       '<h2>Introduction</h2><p>Write balanced, informative Ayurvedic educational content here without making unsupported medical cure claims.</p>',
@@ -359,7 +359,7 @@ export const AdminDashboardClient: React.FC = () => {
       newBlogTitle: '',
       newBlogSlug: '',
       newBlogCategory: 'Classical Formulations',
-      newBlogImage: '/assets/ayurveda-way.jpg',
+      newBlogImage: 'https://pub-a948265a0c83439785a702f698d4b25b.r2.dev/site/ayurveda-way.jpg',
       newBlogShortIntro: '',
       newBlogContent:
         '<h2>Overview</h2><p>Provide client-approved educational context, traditional ingredients, and precautions here.</p>',
@@ -460,10 +460,15 @@ export const AdminDashboardClient: React.FC = () => {
         featured: productForm.featured,
         bestseller: productForm.bestseller,
         popularity: Number(productForm.popularity) || 80,
-        image: productForm.image.trim() || '/assets/product-chyawanprash.jpg',
+        image:
+          productForm.image.trim() ||
+          'https://pub-a948265a0c83439785a702f698d4b25b.r2.dev/site/product-chyawanprash.jpg',
         gallery: productForm.gallery.length
           ? productForm.gallery
-          : [productForm.image.trim() || '/assets/product-chyawanprash.jpg'],
+          : [
+              productForm.image.trim() ||
+                'https://pub-a948265a0c83439785a702f698d4b25b.r2.dev/site/product-chyawanprash.jpg'
+            ],
         mainIngredients: productForm.mainIngredients.trim(),
         ingredientsDetails: productForm.ingredientsDetails.filter((i) => i.name.trim()),
         indications: productForm.indications.trim(),
@@ -566,7 +571,9 @@ export const AdminDashboardClient: React.FC = () => {
         title: blogForm.title.trim(),
         slug: blogForm.slug.trim() || blogForm.title.trim(),
         category: blogForm.category.trim() || 'Ayurveda Knowledge',
-        featuredImage: blogForm.featuredImage.trim() || '/assets/ayurveda-way.jpg',
+        featuredImage:
+          blogForm.featuredImage.trim() ||
+          'https://pub-a948265a0c83439785a702f698d4b25b.r2.dev/site/ayurveda-way.jpg',
         shortIntro: blogForm.shortIntro.trim() || blogForm.title.trim(),
         content: blogForm.content,
         keywords: blogForm.keywordsText

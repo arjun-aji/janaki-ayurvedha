@@ -19,7 +19,7 @@ export default async function AyurvedaPage() {
     <>
       <section className="relative bg-forest text-white py-12 sm:py-16 overflow-hidden">
         <img
-          src="/assets/ayurveda-way.jpg"
+          src="https://pub-a948265a0c83439785a702f698d4b25b.r2.dev/site/ayurveda-way.jpg"
           alt="Fresh Ayurvedic herbs and roots in a traditional wooden bowl"
           className="absolute inset-0 w-full h-full object-cover opacity-30"
         />

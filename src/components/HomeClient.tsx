@@ -59,7 +59,7 @@ export const HomeClient: React.FC<HomeClientProps> = ({
       >
         <div className="absolute inset-y-0 right-0 w-full md:w-[60%] pointer-events-none">
           <img
-            src="/assets/hero-janaki-right.jpg"
+            src="https://pub-a948265a0c83439785a702f698d4b25b.r2.dev/site/hero-janaki-right.jpg"
             alt="Janaki Ayurvedha Store Chyawanprash jar, Kumkumadi Tailam dropper bottle, brass mortar and pestle with fresh green leaves"
             className="w-full h-full object-cover object-right opacity-35 sm:opacity-55 md:opacity-100"
           />
@@ -210,7 +210,7 @@ export const HomeClient: React.FC<HomeClientProps> = ({
 
             <aside className="relative rounded-2xl overflow-hidden bg-forest text-white min-h-[190px] lg:min-h-full flex flex-col justify-between">
               <img
-                src="/assets/ayurveda-way.jpg"
+                src="https://pub-a948265a0c83439785a702f698d4b25b.r2.dev/site/ayurveda-way.jpg"
                 alt="Traditional wooden bowl filled with fresh Ayurvedic herbs and roots"
                 loading="lazy"
                 className="absolute inset-0 w-full h-full object-cover object-[75%_85%]"
