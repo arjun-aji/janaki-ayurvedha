@@ -1,0 +1,165 @@
+export interface Brand {
+  id: string;
+  slug: string;
+  name: string;
+  subtitle?: string;
+  established?: string;
+  description: string;
+  origin: string;
+}
+
+export interface ProductVariant {
+  id: string;
+  label: string;
+  price: number;
+  regularPrice?: number;
+}
+
+export interface IngredientDetail {
+  name: string;
+  description: string;
+}
+
+export type ProductStatus = 'active' | 'draft' | 'out_of_stock';
+export type StockStatus = 'in_stock' | 'low_stock' | 'out_of_stock';
+
+export interface ProductSEO {
+  metaTitle?: string;
+  metaDescription?: string;
+  canonicalUrl?: string;
+}
+
+export interface Product {
+  id: string;
+  slug: string;
+  name: string;
+  shortDescription: string;
+  fullDescription?: string;
+  brandId: string;
+  brandName: string;
+  category: string;
+
+  // Pricing & inventory
+  regularPrice: number;
+  salePrice?: number;
+  /** Effective selling price (salePrice ?? regularPrice) */
+  price: number;
+  stockStatus: StockStatus;
+  stockCount?: number;
+  weightQuantity?: string;
+  sku?: string;
+  status: ProductStatus;
+  featured?: boolean;
+  bestseller?: boolean;
+  popularity: number;
+
+  // Media
+  image: string;
+  gallery: string[];
+  variants: ProductVariant[];
+
+  // Ayurvedic Product Information (all optional so partial records render cleanly)
+  mainIngredients?: string;
+  ingredientsDetails?: IngredientDetail[];
+  indications?: string;
+  directionsForUsage?: string;
+  storageInstructions?: string;
+  presentation?: string;
+  classicalReference?: string;
+  precautions?: string;
+  additionalInfo?: string;
+  manufacturerInfo?: string;
+
+  // SEO & Educational Article link
+  seo?: ProductSEO;
+  enableEducationalArticle?: boolean;
+  associatedBlogId?: string;
+  isPlaceholderInfo?: boolean;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export type BlogStatus = 'draft' | 'published';
+
+export interface BlogArticle {
+  id: string;
+  title: string;
+  slug: string;
+  category: string;
+  featuredImage: string;
+  shortIntro: string;
+  /** Rich HTML content (sanitized before rendering) */
+  content: string;
+  keywords: string[];
+  metaTitle: string;
+  metaDescription: string;
+  canonicalUrl?: string;
+  authorName: string;
+  publishedDate: string;
+  status: BlogStatus;
+  relatedProductIds: string[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type PolicyType = 'return-refund' | 'cancellation' | 'shipping';
+
+export interface PolicySection {
+  heading: string;
+  body: string;
+}
+
+export interface PolicyDocument {
+  id: string;
+  type: PolicyType;
+  slug: 'return-refund-policy' | 'cancellation-policy' | 'shipping-policy';
+  title: string;
+  subtitle: string;
+  clientReviewNote: string;
+  sections: PolicySection[];
+  updatedAt: string;
+}
+
+export interface CartItem {
+  productId: string;
+  variantId: string;
+  variantLabel: string;
+  name: string;
+  brandName: string;
+  price: number;
+  image: string;
+  slug: string;
+  quantity: number;
+}
+
+export interface CheckoutFormData {
+  customerName: string;
+  email: string;
+  phone: string;
+  address: string;
+  city: string;
+  state: string;
+  pincode: string;
+  paymentMethod: 'razorpay_placeholder' | 'cod_placeholder' | 'upi_placeholder';
+  notes?: string;
+}
+
+export interface SEOConfig {
+  title: string;
+  description: string;
+}
+
+export interface Testimonial {
+  id: string;
+  author: string;
+  location: string;
+  quote: string;
+  rating: number;
+  isSample: boolean;
+}
+
+export interface FAQItem {
+  id: string;
+  question: string;
+  answer: string;
+}

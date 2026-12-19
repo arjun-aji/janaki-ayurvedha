@@ -1,0 +1,138 @@
+import React from 'react';
+import Link from 'next/link';
+import { MapPin, MessageCircle, Phone } from 'lucide-react';
+import { BRANDS } from '@/data/brands';
+import { STORE_INFO } from '@/data/content';
+import { BrandMark } from './BrandMark';
+
+export const Footer: React.FC = () => {
+  return (
+    <footer className="bg-forest text-sage border-t border-botanical/40">
+      <div className="max-w-[1260px] mx-auto px-4 sm:px-7 py-12 sm:py-14">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-10">
+          <div>
+            <Link href="/" className="inline-block mb-4">
+              <BrandMark inverted />
+            </Link>
+            <p className="text-sm text-sage/80 leading-relaxed max-w-xs">
+              Traditional Ayurvedic dispensary in Varkala, Kerala offering curated classical
+              formulations from trusted Indian Vaidyasalas and wellness houses.
+            </p>
+            <div className="mt-5 flex items-center gap-3">
+              <a
+                href={STORE_INFO.whatsappUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-limeaccent text-forest text-xs font-semibold hover:bg-limeaccent/90 transition-colors"
+              >
+                <MessageCircle className="w-3.5 h-3.5" />
+                WhatsApp Enquiry
+              </a>
+            </div>
+          </div>
+
+          <div>
+            <h3 className="font-serif text-base font-semibold text-white mb-4">Explore</h3>
+            <ul className="space-y-2.5 text-sm text-sage/80">
+              <li>
+                <Link href="/" className="hover:text-limeaccent transition-colors">
+                  Home
+                </Link>
+              </li>
+              <li>
+                <Link href="/shop" className="hover:text-limeaccent transition-colors">
+                  Shop All Formulations
+                </Link>
+              </li>
+              <li>
+                <Link href="/about" className="hover:text-limeaccent transition-colors">
+                  About Janaki Ayurvedha Store
+                </Link>
+              </li>
+              <li>
+                <Link href="/ayurveda" className="hover:text-limeaccent transition-colors">
+                  The Ayurveda Way (Guide)
+                </Link>
+              </li>
+              <li>
+                <Link href="/cart" className="hover:text-limeaccent transition-colors">
+                  Shopping Bag
+                </Link>
+              </li>
+              <li>
+                <Link href="/contact" className="hover:text-limeaccent transition-colors">
+                  Contact & Store Details
+                </Link>
+              </li>
+            </ul>
+          </div>
+
+          <div>
+            <h3 className="font-serif text-base font-semibold text-white mb-4">Trusted Brands</h3>
+            <ul className="space-y-2 text-sm text-sage/80">
+              {BRANDS.map((b) => (
+                <li key={b.id}>
+                  <Link
+                    href={`/shop?brand=${b.id}`}
+                    className="hover:text-limeaccent transition-colors"
+                  >
+                    {b.name}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          <div>
+            <h3 className="font-serif text-base font-semibold text-white mb-4">
+              Store & Support
+            </h3>
+            <ul className="space-y-3 text-sm text-sage/85">
+              <li className="flex items-start gap-2.5">
+                <MapPin className="w-4 h-4 text-limeaccent shrink-0 mt-0.5" />
+                <span>{STORE_INFO.location}</span>
+              </li>
+              <li className="flex items-center gap-2.5">
+                <Phone className="w-4 h-4 text-limeaccent shrink-0" />
+                <a
+                  href={`tel:+${STORE_INFO.phoneRaw}`}
+                  className="hover:text-limeaccent transition-colors"
+                >
+                  {STORE_INFO.phoneDisplay}
+                </a>
+              </li>
+            </ul>
+
+            <div className="mt-6 pt-5 border-t border-white/10">
+              <p className="text-xs font-semibold uppercase tracking-wider text-sage/60 mb-2">
+                Policies &amp; Store Admin
+              </p>
+              <div className="flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-sage/75">
+                <Link href="/return-refund-policy" className="hover:text-limeaccent">
+                  Return &amp; Refund Policy
+                </Link>
+                <Link href="/cancellation-policy" className="hover:text-limeaccent">
+                  Cancellation Policy
+                </Link>
+                <Link href="/shipping-policy" className="hover:text-limeaccent">
+                  Shipping Policy
+                </Link>
+                <Link href="/admin" className="hover:text-limeaccent">
+                  Admin CMS
+                </Link>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div className="mt-10 pt-6 border-t border-white/10 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-sage/65">
+          <p>
+            © {new Date().getFullYear()} {STORE_INFO.name} ({STORE_INFO.subtitle}). All rights
+            reserved.
+          </p>
+          <p>Social handles & verified store licence numbers to be updated by client.</p>
+        </div>
+      </div>
+    </footer>
+  );
+};

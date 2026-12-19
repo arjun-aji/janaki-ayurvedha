@@ -1,0 +1,82 @@
+import { NextResponse } from 'next/server';
+import { isAdminAuthenticated } from '@/lib/adminAuth';
+import { createProduct, getAllProducts } from '@/lib/cmsStore';
+import { Product } from '@/types/store';
+
+export async function GET(request: Request) {
+  const { searchParams } = new URL(request.url);
+  const includeAll = searchParams.get('includeAll') === 'true';
+
+  if (includeAll) {
+    const isAdmin = await isAdminAuthenticated();
+    if (!isAdmin) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+    const products = await getAllProducts(true);
+    return NextResponse.json({ products });
+  }
+
+  const products = await getAllProducts(false);
+  return NextResponse.json({ products });
+}
+
+export async function POST(request: Request) {
+  const isAdmin = await isAdminAuthenticated();
+  if (!isAdmin) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+
+  try {
+    const body = (await request.json()) as Partial<Product>;
+    if (!body.name?.trim() || !body.brandId?.trim() || !body.regularPrice) {
+      return NextResponse.json(
+        { error: 'Product name, brand, and regular price are required.' },
+        { status: 400 }
+      );
+    }
+
+    const created = await createProduct({
+      slug: body.slug || body.name,
+      name: body.name.trim(),
+      shortDescription: body.shortDescription?.trim() || 'Classical Ayurvedic formulation',
+      fullDescription: body.fullDescription?.trim(),
+      brandId: body.brandId,
+      brandName: body.brandName || body.brandId,
+      category: body.category?.trim() || 'Ayurvedic Wellness',
+      regularPrice: Number(body.regularPrice),
+      salePrice: body.salePrice ? Number(body.salePrice) : undefined,
+      price: body.salePrice ? Number(body.salePrice) : Number(body.regularPrice),
+      stockStatus: body.stockStatus || 'in_stock',
+      stockCount: body.stockCount !== undefined ? Number(body.stockCount) : 25,
+      weightQuantity: body.weightQuantity?.trim(),
+      sku: body.sku?.trim(),
+      status: body.status || 'active',
+      featured: Boolean(body.featured),
+      bestseller: Boolean(body.bestseller),
+      popularity: body.popularity ?? 80,
+      image: body.image?.trim() || '/assets/product-chyawanprash.jpg',
+      gallery: body.gallery?.length
+        ? body.gallery
+        : [body.image?.trim() || '/assets/product-chyawanprash.jpg'],
+      variants: body.variants || [],
+      mainIngredients: body.mainIngredients?.trim(),
+      ingredientsDetails: body.ingredientsDetails || [],
+      indications: body.indications?.trim(),
+      directionsForUsage: body.directionsForUsage?.trim(),
+      storageInstructions: body.storageInstructions?.trim(),
+      presentation: body.presentation?.trim(),
+      classicalReference: body.classicalReference?.trim(),
+      precautions: body.precautions?.trim(),
+      additionalInfo: body.additionalInfo?.trim(),
+      manufacturerInfo: body.manufacturerInfo?.trim(),
+      seo: body.seo,
+      enableEducationalArticle: Boolean(body.enableEducationalArticle),
+      associatedBlogId: body.associatedBlogId || undefined,
+      isPlaceholderInfo: Boolean(body.isPlaceholderInfo)
+    });
+
+    return NextResponse.json({ product: created }, { status: 201 });
+  } catch {
+    return NextResponse.json({ error: 'Unable to create product.' }, { status: 400 });
+  }
+}
