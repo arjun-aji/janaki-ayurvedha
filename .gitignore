@@ -6,3 +6,9 @@ node_modules/
 out/
 dist/
 *.tsbuildinfo
+
+# OpenNext & Wrangler
+.open-next/
+.wrangler/
+.dev.vars*
+!.dev.vars.example

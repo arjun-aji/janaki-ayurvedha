@@ -244,8 +244,8 @@ export const AdminDashboardClient: React.FC = () => {
 
   useEffect(() => {
     fetch('/api/admin/auth', { cache: 'no-store' })
-      .then((res) => res.json())
-      .then((data: { authenticated?: boolean }) => {
+      .then((res) => res.json() as Promise<{ authenticated?: boolean }>)
+      .then((data) => {
         const isAuth = Boolean(data.authenticated);
         setAuthenticated(isAuth);
         if (isAuth) loadAllCmsData();
