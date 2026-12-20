@@ -24,7 +24,7 @@
 		"MONGODB_DB_NAME": "janaki_ayurvedha_store",
 		"R2_BUCKET_NAME": "janaki-ayurvedha",
 		"R2_PUBLIC_URL": "https://pub-a948265a0c83439785a702f698d4b25b.r2.dev",
-		// Replace with your live custom domain or workers.dev URL before deploying
-		"NEXT_PUBLIC_SITE_URL": "https://janaki-ayurvedha-store.workers.dev"
+		// Replace with your live custom domain if you attach one later
+		"NEXT_PUBLIC_SITE_URL": "https://janaki-ayurvedha-store.arjunaji657.workers.dev"
 	}
 }
