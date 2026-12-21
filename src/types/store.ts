@@ -52,6 +52,7 @@ export interface ProductVariant {
   label: string;
   price: number;
   regularPrice?: number;
+  weightGrams?: number;
 }
 
 export interface IngredientDetail {

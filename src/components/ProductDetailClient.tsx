@@ -349,7 +349,7 @@ export const ProductDetailClient: React.FC<ProductDetailClientProps> = ({
           {variants.length > 0 && (
             <div>
               <p className="text-xs font-semibold uppercase tracking-wider text-ink/60 mb-2">
-                Select Pack Size / Variant
+                Select Capacity / Pack Option
               </p>
               <div className="flex flex-wrap gap-2.5">
                 {variants.map((variant) => (
@@ -363,7 +363,7 @@ export const ProductDetailClient: React.FC<ProductDetailClientProps> = ({
                         : 'bg-white text-ink border-ink/15 hover:border-forest'
                     }`}
                   >
-                    {variant.label} — ₹{variant.price}
+                    {variant.label} — ₹{variant.price.toLocaleString('en-IN')}
                   </button>
                 ))}
               </div>

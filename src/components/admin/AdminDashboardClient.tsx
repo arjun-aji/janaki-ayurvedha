@@ -54,6 +54,14 @@ type AdminTab =
   | 'policies'
   | 'settings';
 
+interface VariantFormRow {
+  id: string;
+  label: string;
+  price: string;
+  regularPrice: string;
+  weightGrams: string;
+}
+
 interface ProductFormState {
   id?: string;
   name: string;
@@ -78,6 +86,7 @@ interface ProductFormState {
   popularity: string;
   image: string;
   gallery: string[];
+  variants: VariantFormRow[];
   mainIngredients: string;
   ingredientsDetails: IngredientDetail[];
   indications: string;
@@ -150,6 +159,7 @@ function emptyProductForm(defaultBrandId = ''): ProductFormState {
     popularity: '',
     image: '',
     gallery: [],
+    variants: [],
     mainIngredients: '',
     ingredientsDetails: [],
     indications: '',
@@ -384,6 +394,15 @@ export const AdminDashboardClient: React.FC = () => {
       popularity: p.popularity !== undefined ? String(p.popularity) : '',
       image: p.image || '',
       gallery: p.gallery.length ? p.gallery : p.image ? [p.image] : [],
+      variants: Array.isArray(p.variants)
+        ? p.variants.map((v) => ({
+            id: v.id,
+            label: v.label,
+            price: String(v.price ?? ''),
+            regularPrice: v.regularPrice !== undefined ? String(v.regularPrice) : '',
+            weightGrams: v.weightGrams !== undefined ? String(v.weightGrams) : ''
+          }))
+        : [],
       mainIngredients: p.mainIngredients || '',
       ingredientsDetails: p.ingredientsDetails || [],
       indications: p.indications || '',
@@ -418,15 +437,36 @@ export const AdminDashboardClient: React.FC = () => {
 
   const handleSaveProduct = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!productForm.name.trim() || !productForm.regularPrice.trim()) {
-      showToast('Product name and regular price are required', 'warning');
+    const sanitizedVariants = productForm.variants
+      .filter((v) => v.label.trim() && Number(v.price) > 0)
+      .map((v, idx) => {
+        const saleVal = Number(v.price);
+        const regVal = v.regularPrice.trim() ? Number(v.regularPrice) : undefined;
+        const wtVal = v.weightGrams.trim() ? Number(v.weightGrams) : undefined;
+        return {
+          id: v.id || `var-${Date.now()}-${idx}`,
+          label: v.label.trim(),
+          price: saleVal,
+          regularPrice: regVal && regVal > 0 ? regVal : undefined,
+          weightGrams: wtVal && wtVal > 0 ? wtVal : undefined
+        };
+      });
+
+    if (!productForm.name.trim()) {
+      showToast('Product name is required', 'warning');
       return;
     }
 
-    const regularNum = Number(productForm.regularPrice);
+    const fallbackVariantPrice =
+      sanitizedVariants.length > 0
+        ? sanitizedVariants[0].regularPrice ?? sanitizedVariants[0].price
+        : undefined;
+    const regularNum = productForm.regularPrice.trim()
+      ? Number(productForm.regularPrice)
+      : fallbackVariantPrice ?? NaN;
     const saleNum = productForm.salePrice ? Number(productForm.salePrice) : undefined;
     if (Number.isNaN(regularNum) || regularNum <= 0) {
-      showToast('Enter a valid regular price', 'warning');
+      showToast('Enter a valid regular price or add at least one pack option with a price', 'warning');
       return;
     }
     if (saleNum !== undefined && (Number.isNaN(saleNum) || saleNum <= 0 || saleNum > regularNum)) {
@@ -522,6 +562,7 @@ export const AdminDashboardClient: React.FC = () => {
           : productForm.image.trim()
           ? [productForm.image.trim()]
           : [],
+        variants: sanitizedVariants,
         mainIngredients: productForm.mainIngredients.trim(),
         ingredientsDetails: productForm.ingredientsDetails.filter((i) => i.name.trim()),
         indications: productForm.indications.trim(),
@@ -955,7 +996,7 @@ export const AdminDashboardClient: React.FC = () => {
                   </label>
                   <input
                     type="number"
-                    required
+                    required={productForm.variants.length === 0}
                     min={1}
                     value={productForm.regularPrice}
                     onChange={(e) =>
@@ -1127,6 +1168,115 @@ export const AdminDashboardClient: React.FC = () => {
                     />
                   </div>
                 </div>
+              </div>
+
+              {/* Manual Pack Options / Capacity / Box / Strip Variants */}
+              <div className="p-4 rounded-xl bg-sage/45 border border-botanical/20 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <p className="text-xs font-bold uppercase tracking-wider text-forest">
+                      Pack Options / Purchase Types &amp; Pricing
+                    </p>
+                    <p className="text-[11px] text-ink/65 mt-0.5">
+                      Add any option customers can choose (e.g. 250 ml Bottle, 500 ml, 1 L, 1 Strip,
+                      Half Box, Full Box) with its own price.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setProductForm((prev) => ({
+                        ...prev,
+                        variants: [
+                          ...prev.variants,
+                          {
+                            id: `var-${Date.now()}-${prev.variants.length}`,
+                            label: '',
+                            price: '',
+                            regularPrice: '',
+                            weightGrams: ''
+                          }
+                        ]
+                      }))
+                    }
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-forest text-white text-xs font-semibold hover:bg-botanical shrink-0"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>Add Option</span>
+                  </button>
+                </div>
+
+                {productForm.variants.length > 0 && (
+                  <div className="space-y-2">
+                    {productForm.variants.map((variant, idx) => (
+                      <div
+                        key={variant.id || idx}
+                        className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center bg-white p-2.5 rounded-xl border border-ink/10"
+                      >
+                        <input
+                          type="text"
+                          value={variant.label}
+                          onChange={(e) => {
+                            const next = [...productForm.variants];
+                            next[idx] = { ...next[idx], label: e.target.value };
+                            setProductForm({ ...productForm, variants: next });
+                          }}
+                          placeholder="Type (e.g. 500 ml / 1 Strip / Full Box)"
+                          className="sm:col-span-5 px-2.5 py-1.5 rounded-lg border border-ink/15 text-xs"
+                        />
+                        <input
+                          type="number"
+                          min={1}
+                          value={variant.price}
+                          onChange={(e) => {
+                            const next = [...productForm.variants];
+                            next[idx] = { ...next[idx], price: e.target.value };
+                            setProductForm({ ...productForm, variants: next });
+                          }}
+                          placeholder="Price (₹)"
+                          className="sm:col-span-2 px-2.5 py-1.5 rounded-lg border border-ink/15 text-xs"
+                        />
+                        <input
+                          type="number"
+                          min={1}
+                          value={variant.regularPrice}
+                          onChange={(e) => {
+                            const next = [...productForm.variants];
+                            next[idx] = { ...next[idx], regularPrice: e.target.value };
+                            setProductForm({ ...productForm, variants: next });
+                          }}
+                          placeholder="MRP (₹)"
+                          className="sm:col-span-2 px-2.5 py-1.5 rounded-lg border border-ink/15 text-xs"
+                        />
+                        <input
+                          type="number"
+                          min={0}
+                          value={variant.weightGrams}
+                          onChange={(e) => {
+                            const next = [...productForm.variants];
+                            next[idx] = { ...next[idx], weightGrams: e.target.value };
+                            setProductForm({ ...productForm, variants: next });
+                          }}
+                          placeholder="Wt (g)"
+                          className="sm:col-span-2 px-2.5 py-1.5 rounded-lg border border-ink/15 text-xs"
+                        />
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setProductForm((prev) => ({
+                              ...prev,
+                              variants: prev.variants.filter((_, i) => i !== idx)
+                            }))
+                          }
+                          className="sm:col-span-1 text-xs font-bold text-red-700 hover:bg-red-50 rounded-lg py-1"
+                          aria-label="Remove option"
+                        >
+                          ×
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
 
               <div>
