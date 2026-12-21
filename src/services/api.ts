@@ -1,4 +1,4 @@
-import { BlogArticle, Brand, CheckoutFormData, Product } from '@/types/store';
+import { BlogArticle, Brand, CartItem, CheckoutFormData, Order, Product } from '@/types/store';
 
 export interface ProductQueryParams {
   brandId?: string;
@@ -66,7 +66,11 @@ export function filterAndSortProducts(
   } else if (params.sortBy === 'price-desc') {
     sorted.sort((a, b) => (b.price ?? 0) - (a.price ?? 0));
   } else {
-    sorted.sort((a, b) => (b.popularity ?? 0) - (a.popularity ?? 0));
+    sorted.sort(
+      (a, b) =>
+        (a.order ?? 999999) - (b.order ?? 999999) ||
+        (b.popularity ?? 0) - (a.popularity ?? 0)
+    );
   }
 
   return sorted;
@@ -121,6 +125,22 @@ export async function fetchBlogs(category?: string, search?: string): Promise<Bl
   }
 
   return result;
+}
+
+export async function submitStoreOrder(
+  formData: CheckoutFormData,
+  items: CartItem[]
+): Promise<Order> {
+  const res = await fetch('/api/orders', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ...formData, items })
+  });
+  const data = (await res.json()) as { order?: Order; error?: string };
+  if (!res.ok || !data.order) {
+    throw new Error(data.error || 'Unable to place order');
+  }
+  return data.order;
 }
 
 export async function prepareCheckoutDraft(

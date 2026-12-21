@@ -91,6 +91,7 @@ export interface Product {
   featured?: boolean;
   bestseller?: boolean;
   popularity: number;
+  order?: number;
 
   // Media
   image: string;
@@ -201,4 +202,47 @@ export interface FAQItem {
   id: string;
   question: string;
   answer: string;
+}
+
+export type OrderStatus =
+  | 'pending'
+  | 'confirmed'
+  | 'packed'
+  | 'shipped'
+  | 'delivered'
+  | 'cancelled';
+
+export interface OrderItem {
+  productId: string;
+  variantId: string;
+  variantLabel: string;
+  name: string;
+  brandName: string;
+  price: number;
+  image: string;
+  slug: string;
+  quantity: number;
+}
+
+export interface Order {
+  id: string;
+  orderNumber: string;
+  customerName: string;
+  email: string;
+  phone: string;
+  address: string;
+  city: string;
+  state: string;
+  pincode: string;
+  paymentMethod: 'razorpay_placeholder' | 'cod_placeholder' | 'upi_placeholder';
+  notes?: string;
+  items: OrderItem[];
+  subtotal: number;
+  shipping: number;
+  total: number;
+  status: OrderStatus;
+  trackingInfo?: string;
+  adminNotes?: string;
+  createdAt: string;
+  updatedAt: string;
 }

@@ -4,11 +4,11 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import { CheckCircle2, CreditCard, Info, Lock, ShieldCheck } from 'lucide-react';
 import { useStore } from '@/context/StoreContext';
-import { prepareCheckoutDraft } from '@/services/api';
+import { submitStoreOrder } from '@/services/api';
 import { CheckoutFormData } from '@/types/store';
 
 export const CheckoutClient: React.FC = () => {
-  const { cart, cartSubtotal, showToast } = useStore();
+  const { cart, cartSubtotal, clearCart, showToast } = useStore();
   const [formData, setFormData] = useState<CheckoutFormData>({
     customerName: '',
     email: '',
@@ -21,6 +21,7 @@ export const CheckoutClient: React.FC = () => {
     notes: ''
   });
   const [errors, setErrors] = useState<Partial<Record<keyof CheckoutFormData, string>>>({});
+  const [submitting, setSubmitting] = useState(false);
   const [draftResult, setDraftResult] = useState<{
     draftReference: string;
     subtotal: number;
@@ -57,9 +58,17 @@ export const CheckoutClient: React.FC = () => {
       return;
     }
 
-    const res = await prepareCheckoutDraft(formData, total);
-    setDraftResult({ draftReference: res.draftReference, subtotal: res.subtotal });
-    showToast('Checkout UI preview validated (no live payment charged)');
+    setSubmitting(true);
+    try {
+      const order = await submitStoreOrder(formData, cart);
+      setDraftResult({ draftReference: order.orderNumber, subtotal: order.total });
+      clearCart();
+      showToast(`Order ${order.orderNumber} received!`);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Unable to place order', 'warning');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const updateField = (field: keyof CheckoutFormData, value: string) => {
@@ -81,12 +90,12 @@ export const CheckoutClient: React.FC = () => {
         <div className="max-w-xl mx-auto bg-white rounded-2xl border border-botanical/25 p-8 text-center">
           <CheckCircle2 className="w-12 h-12 text-forest mx-auto mb-3" />
           <h2 className="font-serif text-2xl font-bold text-ink mb-2">
-            Checkout Draft Prepared
+            Order Received
           </h2>
           <p className="text-sm text-ink/75 mb-4">
-            Reference: <strong>{draftResult.draftReference}</strong>. No payment was processed and
-            no live order was created because payment gateway integration is reserved for the
-            upcoming backend release.
+            Order Reference: <strong>{draftResult.draftReference}</strong>. Your order has been
+            saved for our Varkala dispensary team (online payment gateway integration is reserved
+            for the upcoming release).
           </p>
           <div className="p-4 rounded-xl bg-sage/60 text-xs text-ink/80 text-left space-y-1 mb-6">
             <p>
@@ -340,11 +349,11 @@ export const CheckoutClient: React.FC = () => {
 
             <button
               type="submit"
-              disabled={cart.length === 0}
+              disabled={cart.length === 0 || submitting}
               className="w-full py-3 px-6 rounded-full bg-forest hover:bg-botanical text-white text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors disabled:opacity-45"
             >
               <CreditCard className="w-4 h-4" />
-              <span>Validate & Preview Order</span>
+              <span>{submitting ? 'Submitting Order...' : 'Place Store Order'}</span>
             </button>
 
             <p className="flex items-center justify-center gap-1.5 text-[11px] text-ink/55">

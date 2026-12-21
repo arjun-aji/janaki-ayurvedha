@@ -17,6 +17,8 @@ import { MONGODB_COLLECTIONS } from '@/models/mongodb-schemas';
 import {
   BlogArticle,
   Brand,
+  Order,
+  OrderStatus,
   PolicyDocument,
   PolicyType,
   Product,
@@ -29,6 +31,7 @@ interface CmsDatabase {
   blogs: BlogArticle[];
   policies: PolicyDocument[];
   siteSettings: SiteSettings;
+  orders?: Order[];
 }
 
 const DATA_DIR = path.join(process.cwd(), '.data');
@@ -145,8 +148,10 @@ function normalizeProduct(raw: Partial<Product>): Product {
     salePrice,
     price,
     stockStatus: raw.stockStatus || 'in_stock',
+    stockCount: typeof raw.stockCount === 'number' ? raw.stockCount : 25,
     status: raw.status || 'active',
     popularity: typeof raw.popularity === 'number' ? raw.popularity : 80,
+    order: typeof raw.order === 'number' ? raw.order : undefined,
     image,
     gallery,
     variants
@@ -392,7 +397,8 @@ async function readLocalDb(): Promise<CmsDatabase> {
         products: parsed.products,
         blogs: parsed.blogs,
         policies: parsed.policies,
-        siteSettings: parsed.siteSettings || seed.siteSettings
+        siteSettings: parsed.siteSettings || seed.siteSettings,
+        orders: Array.isArray(parsed.orders) ? parsed.orders : []
       };
       memoryStore = full;
       return full;
@@ -616,10 +622,14 @@ const PRODUCT_SUMMARY_PROJECTION = {
   salePrice: 1,
   price: 1,
   stockStatus: 1,
+  stockCount: 1,
+  sku: 1,
+  weightQuantity: 1,
   status: 1,
   featured: 1,
   bestseller: 1,
   popularity: 1,
+  order: 1,
   image: 1,
   variants: 1,
   enableEducationalArticle: 1,
@@ -636,7 +646,7 @@ async function loadProductsUncached(
       let cursor = mongoDb
         .collection(MONGODB_COLLECTIONS.PRODUCTS)
         .find(filter, summaryOnly ? { projection: PRODUCT_SUMMARY_PROJECTION } : undefined)
-        .sort({ popularity: -1 });
+        .sort({ order: 1, popularity: -1 });
       let docs = await cursor.toArray();
       if (docs.length === 0 && !includeNonActive) {
         const total = await mongoDb.collection(MONGODB_COLLECTIONS.PRODUCTS).estimatedDocumentCount();
@@ -645,7 +655,7 @@ async function loadProductsUncached(
           cursor = mongoDb
             .collection(MONGODB_COLLECTIONS.PRODUCTS)
             .find(filter, summaryOnly ? { projection: PRODUCT_SUMMARY_PROJECTION } : undefined)
-            .sort({ popularity: -1 });
+            .sort({ order: 1, popularity: -1 });
           docs = await cursor.toArray();
         }
       }
@@ -656,31 +666,37 @@ async function loadProductsUncached(
       const filtered = includeNonActive
         ? db.products
         : db.products.filter((p) => p.status !== 'draft');
-      return filtered.map((p) =>
-        summaryOnly
-          ? normalizeProduct({
-              id: p.id,
-              slug: p.slug,
-              name: p.name,
-              shortDescription: p.shortDescription,
-              brandId: p.brandId,
-              brandName: p.brandName,
-              category: p.category,
-              regularPrice: p.regularPrice,
-              salePrice: p.salePrice,
-              price: p.price,
-              stockStatus: p.stockStatus,
-              status: p.status,
-              featured: p.featured,
-              bestseller: p.bestseller,
-              popularity: p.popularity,
-              image: p.image,
-              variants: p.variants,
-              enableEducationalArticle: p.enableEducationalArticle,
-              associatedBlogId: p.associatedBlogId
-            })
-          : normalizeProduct(p)
-      );
+      return [...filtered]
+        .sort((a, b) => (a.order ?? 999999) - (b.order ?? 999999) || (b.popularity ?? 0) - (a.popularity ?? 0))
+        .map((p) =>
+          summaryOnly
+            ? normalizeProduct({
+                id: p.id,
+                slug: p.slug,
+                name: p.name,
+                shortDescription: p.shortDescription,
+                brandId: p.brandId,
+                brandName: p.brandName,
+                category: p.category,
+                regularPrice: p.regularPrice,
+                salePrice: p.salePrice,
+                price: p.price,
+                stockStatus: p.stockStatus,
+                stockCount: p.stockCount,
+                sku: p.sku,
+                weightQuantity: p.weightQuantity,
+                status: p.status,
+                featured: p.featured,
+                bestseller: p.bestseller,
+                popularity: p.popularity,
+                order: p.order,
+                image: p.image,
+                variants: p.variants,
+                enableEducationalArticle: p.enableEducationalArticle,
+                associatedBlogId: p.associatedBlogId
+              })
+            : normalizeProduct(p)
+        );
     }
   );
 }
@@ -1211,4 +1227,133 @@ export async function updateSiteSettings(patch: Partial<SiteSettings>): Promise<
   await writeLocalDb(db);
   invalidateCache('settings:');
   return updated;
+}
+
+export async function reorderProducts(orderedIds: string[]): Promise<Product[]> {
+  const mongoDb = await getReadyMongoDb();
+  if (mongoDb) {
+    const col = mongoDb.collection(MONGODB_COLLECTIONS.PRODUCTS);
+    const bulkOps = orderedIds.map((id, index) => ({
+      updateOne: {
+        filter: { id },
+        update: { $set: { order: index + 1 } }
+      }
+    }));
+    if (bulkOps.length > 0) {
+      await col.bulkWrite(bulkOps);
+    }
+    invalidateCache('products:');
+    return getAllProducts(true);
+  }
+
+  const db = await readLocalDb();
+  const orderLookup = new Map(orderedIds.map((id, index) => [id, index + 1]));
+  db.products = db.products
+    .map((p) => ({
+      ...p,
+      order: orderLookup.get(p.id) ?? p.order ?? 999999
+    }))
+    .sort((a, b) => (a.order ?? 999999) - (b.order ?? 999999) || (b.popularity ?? 0) - (a.popularity ?? 0));
+  await writeLocalDb(db);
+  invalidateCache('products:');
+  return db.products;
+}
+
+// ---------- Orders ----------
+
+export async function getAllOrders(): Promise<Order[]> {
+  return withMongoDb(
+    async (mongoDb) => {
+      const docs = await mongoDb
+        .collection(MONGODB_COLLECTIONS.ORDERS)
+        .find({})
+        .sort({ createdAt: -1 })
+        .toArray();
+      return docs.map((d) => stripMongoId(d) as unknown as Order);
+    },
+    async () => {
+      const db = await readLocalDb();
+      return [...(db.orders || [])].sort(
+        (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+      );
+    }
+  );
+}
+
+export async function createOrder(
+  input: Omit<Order, 'id' | 'orderNumber' | 'status' | 'createdAt' | 'updatedAt'>
+): Promise<Order> {
+  const now = new Date().toISOString();
+  const suffix = Math.floor(1000 + Math.random() * 9000);
+  const created: Order = {
+    ...input,
+    id: `ord-${Date.now()}-${suffix}`,
+    orderNumber: `JA-${Date.now().toString().slice(-6)}-${suffix}`,
+    status: 'pending',
+    createdAt: now,
+    updatedAt: now
+  };
+
+  const mongoDb = await getReadyMongoDb();
+  if (mongoDb) {
+    await mongoDb.collection(MONGODB_COLLECTIONS.ORDERS).insertOne({ ...created });
+    return created;
+  }
+
+  const db = await readLocalDb();
+  db.orders = [created, ...(db.orders || [])];
+  await writeLocalDb(db);
+  return created;
+}
+
+export async function updateOrder(
+  id: string,
+  patch: Partial<Pick<Order, 'status' | 'trackingInfo' | 'adminNotes'>> & { status?: OrderStatus }
+): Promise<Order | null> {
+  const mongoDb = await getReadyMongoDb();
+  if (mongoDb) {
+    const col = mongoDb.collection(MONGODB_COLLECTIONS.ORDERS);
+    const currentDoc = await col.findOne({ id });
+    if (!currentDoc) return null;
+    const current = stripMongoId(currentDoc) as unknown as Order;
+    const updated: Order = {
+      ...current,
+      ...patch,
+      id: current.id,
+      orderNumber: current.orderNumber,
+      updatedAt: new Date().toISOString()
+    };
+    await col.replaceOne({ id }, updated);
+    return updated;
+  }
+
+  const db = await readLocalDb();
+  const orders = db.orders || [];
+  const idx = orders.findIndex((o) => o.id === id);
+  if (idx === -1) return null;
+  const updated: Order = {
+    ...orders[idx],
+    ...patch,
+    updatedAt: new Date().toISOString()
+  };
+  orders[idx] = updated;
+  db.orders = orders;
+  await writeLocalDb(db);
+  return updated;
+}
+
+export async function deleteOrder(id: string): Promise<boolean> {
+  const mongoDb = await getReadyMongoDb();
+  if (mongoDb) {
+    const res = await mongoDb.collection(MONGODB_COLLECTIONS.ORDERS).deleteOne({ id });
+    return res.deletedCount > 0;
+  }
+
+  const db = await readLocalDb();
+  const orders = db.orders || [];
+  const next = orders.filter((o) => o.id !== id);
+  if (next.length === orders.length) return false;
+  db.orders = next;
+  await writeLocalDb(db);
+  return true;
 }

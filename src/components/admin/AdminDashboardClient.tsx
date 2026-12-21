@@ -3,7 +3,10 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
+  ArrowDown,
+  ArrowUp,
   BookOpen,
+  Boxes,
   ExternalLink,
   FileText,
   Layers,
@@ -13,10 +16,13 @@ import {
   Plus,
   Save,
   Settings,
+  ShoppingBag,
   Trash2,
   Upload
 } from 'lucide-react';
 import { BrandsManagerPanel } from '@/components/admin/BrandsManagerPanel';
+import { InventoryManagerPanel } from '@/components/admin/InventoryManagerPanel';
+import { OrdersManagerPanel } from '@/components/admin/OrdersManagerPanel';
 import { RichTextEditor } from '@/components/admin/RichTextEditor';
 import { SiteSettingsPanel } from '@/components/admin/SiteSettingsPanel';
 import { useStore } from '@/context/StoreContext';
@@ -25,6 +31,7 @@ import {
   BlogStatus,
   Brand,
   IngredientDetail,
+  Order,
   PolicyDocument,
   PolicySection,
   PolicyType,
@@ -34,7 +41,14 @@ import {
   StockStatus
 } from '@/types/store';
 
-type AdminTab = 'products' | 'brands' | 'blogs' | 'policies' | 'settings';
+type AdminTab =
+  | 'products'
+  | 'inventory'
+  | 'orders'
+  | 'brands'
+  | 'blogs'
+  | 'policies'
+  | 'settings';
 
 interface ProductFormState {
   id?: string;
@@ -184,6 +198,8 @@ export const AdminDashboardClient: React.FC = () => {
 
   const [brands, setBrands] = useState<Brand[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [reorderingProducts, setReorderingProducts] = useState(false);
   const [blogs, setBlogs] = useState<BlogArticle[]>([]);
   const [policies, setPolicies] = useState<PolicyDocument[]>([]);
   const [siteSettings, setSiteSettings] = useState<SiteSettings | null>(null);
@@ -204,9 +220,10 @@ export const AdminDashboardClient: React.FC = () => {
   const loadAllCmsData = useCallback(async () => {
     setLoadingData(true);
     try {
-      const [brandRes, prodRes, blogRes, polRes, setRes] = await Promise.all([
+      const [brandRes, prodRes, orderRes, blogRes, polRes, setRes] = await Promise.all([
         fetch('/api/brands?includeInactive=true', { cache: 'no-store' }),
         fetch('/api/products?includeAll=true', { cache: 'no-store' }),
+        fetch('/api/orders', { cache: 'no-store' }),
         fetch('/api/blogs?includeDrafts=true', { cache: 'no-store' }),
         fetch('/api/policies', { cache: 'no-store' }),
         fetch('/api/settings', { cache: 'no-store' })
@@ -222,6 +239,10 @@ export const AdminDashboardClient: React.FC = () => {
       if (prodRes.ok) {
         const d = (await prodRes.json()) as { products: Product[] };
         setProducts(d.products);
+      }
+      if (orderRes.ok) {
+        const d = (await orderRes.json()) as { orders: Order[] };
+        setOrders(Array.isArray(d.orders) ? d.orders : []);
       }
       if (blogRes.ok) {
         const d = (await blogRes.json()) as { blogs: BlogArticle[] };
@@ -536,6 +557,31 @@ export const AdminDashboardClient: React.FC = () => {
     }
   };
 
+  const moveProduct = async (index: number, delta: -1 | 1) => {
+    const targetIndex = index + delta;
+    if (targetIndex < 0 || targetIndex >= products.length) return;
+    const next = [...products];
+    const [moved] = next.splice(index, 1);
+    next.splice(targetIndex, 0, moved);
+    setProducts(next);
+    setReorderingProducts(true);
+    try {
+      const res = await fetch('/api/products', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ orderedIds: next.map((item) => item.id) })
+      });
+      if (!res.ok) {
+        showToast('Failed to save catalog order', 'warning');
+        await loadAllCmsData();
+        return;
+      }
+      showToast('Catalog display order updated');
+    } finally {
+      setReorderingProducts(false);
+    }
+  };
+
   // ---------- Blog Handlers ----------
   const handleEditBlog = (b: BlogArticle) => {
     setBlogForm({
@@ -726,23 +772,35 @@ export const AdminDashboardClient: React.FC = () => {
             JANAKI AYURVEDHA STORE CMS
           </p>
           <h1 className="font-serif text-2xl sm:text-3xl font-bold mt-1">
-            Products, Educational Blogs &amp; Policies
+            Products, Inventory, Orders &amp; Policies
           </h1>
         </div>
-        <button
-          type="button"
-          onClick={handleLogout}
-          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-white/25 text-xs font-semibold hover:bg-white/10 w-fit"
-        >
-          <LogOut className="w-3.5 h-3.5" />
-          <span>Sign Out</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <Link
+            href="/admin/orders"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-limeaccent text-forest text-xs font-semibold hover:bg-[#d2f070]"
+          >
+            <ShoppingBag className="w-3.5 h-3.5" />
+            <span>Orders Page ({orders.length})</span>
+            <ExternalLink className="w-3 h-3" />
+          </Link>
+          <button
+            type="button"
+            onClick={handleLogout}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-white/25 text-xs font-semibold hover:bg-white/10 w-fit"
+          >
+            <LogOut className="w-3.5 h-3.5" />
+            <span>Sign Out</span>
+          </button>
+        </div>
       </div>
 
       {/* Tabs */}
       <div className="flex flex-wrap gap-2 border-b border-ink/10 pb-3">
         {[
           { id: 'products', label: `Products (${products.length})`, icon: Package },
+          { id: 'inventory', label: 'Inventory & Stock', icon: Boxes },
+          { id: 'orders', label: `Orders (${orders.length})`, icon: ShoppingBag },
           { id: 'brands', label: `Brands & Order (${brands.length})`, icon: Layers },
           { id: 'blogs', label: `Educational Blogs (${blogs.length})`, icon: BookOpen },
           { id: 'policies', label: 'Store Policies', icon: FileText },
@@ -1467,14 +1525,44 @@ export const AdminDashboardClient: React.FC = () => {
 
           {/* Existing Products List */}
           <div className="lg:col-span-5 space-y-3">
-            <h2 className="font-serif text-xl font-bold text-ink">Catalogue ({products.length})</h2>
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="font-serif text-xl font-bold text-ink">
+                Catalogue ({products.length})
+              </h2>
+              <span className="text-[11px] text-ink/60">
+                Use arrows to set display order
+              </span>
+            </div>
             <div className="space-y-3 max-h-[820px] overflow-y-auto pr-1">
-              {products.map((p) => (
+              {products.map((p, idx) => (
                 <div
                   key={p.id}
-                  className="bg-white rounded-2xl border border-ink/10 p-4 flex items-start justify-between gap-3"
+                  className="bg-white rounded-2xl border border-ink/10 p-3.5 flex items-start justify-between gap-2.5"
                 >
-                  <div className="flex items-start gap-3 min-w-0">
+                  <div className="flex items-start gap-2.5 min-w-0">
+                    <div className="flex flex-col items-center gap-1 shrink-0 pt-0.5">
+                      <button
+                        type="button"
+                        disabled={reorderingProducts || idx === 0}
+                        onClick={() => moveProduct(idx, -1)}
+                        className="w-6 h-6 rounded-md border border-ink/10 inline-flex items-center justify-center hover:bg-sage disabled:opacity-30"
+                        title="Move up in catalogue"
+                        aria-label={`Move ${p.name} up`}
+                      >
+                        <ArrowUp className="w-3.5 h-3.5" />
+                      </button>
+                      <span className="text-[10px] font-bold text-ink/50">#{idx + 1}</span>
+                      <button
+                        type="button"
+                        disabled={reorderingProducts || idx === products.length - 1}
+                        onClick={() => moveProduct(idx, 1)}
+                        className="w-6 h-6 rounded-md border border-ink/10 inline-flex items-center justify-center hover:bg-sage disabled:opacity-30"
+                        title="Move down in catalogue"
+                        aria-label={`Move ${p.name} down`}
+                      >
+                        <ArrowDown className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
                     <img
                       src={p.image}
                       alt={p.name}
@@ -1486,6 +1574,15 @@ export const AdminDashboardClient: React.FC = () => {
                         {p.brandName} • ₹{p.price} •{' '}
                         <span className="uppercase font-semibold">{p.status}</span>
                       </p>
+                      <p className="text-[11px] text-ink/55 mt-0.5">
+                        Stock: <strong>{p.stockCount ?? 25}</strong> (
+                        {p.stockStatus === 'out_of_stock'
+                          ? 'Out of Stock'
+                          : p.stockStatus === 'low_stock'
+                          ? 'Low Stock'
+                          : 'In Stock'}
+                        )
+                      </p>
                       {p.enableEducationalArticle && p.associatedBlogId && (
                         <p className="text-[11px] text-botanical mt-0.5">
                           Linked educational blog enabled
@@ -1493,7 +1590,7 @@ export const AdminDashboardClient: React.FC = () => {
                       )}
                     </div>
                   </div>
-                  <div className="flex items-center gap-2 shrink-0">
+                  <div className="flex items-center gap-1.5 shrink-0">
                     <Link
                       href={`/product/${p.slug}`}
                       target="_blank"
@@ -1950,6 +2047,28 @@ export const AdminDashboardClient: React.FC = () => {
               </button>
             </form>
           )}
+        </div>
+      )}
+
+      {/* ==================== TAB: INVENTORY & STOCK ==================== */}
+      {activeTab === 'inventory' && (
+        <InventoryManagerPanel products={products} onRefresh={loadAllCmsData} />
+      )}
+
+      {/* ==================== TAB: ORDERS ==================== */}
+      {activeTab === 'orders' && (
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="font-serif text-2xl font-bold text-ink">Customer Orders</h2>
+            <Link
+              href="/admin/orders"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-forest text-white text-xs font-semibold hover:bg-botanical"
+            >
+              <span>Open Dedicated Orders Page</span>
+              <ExternalLink className="w-3.5 h-3.5" />
+            </Link>
+          </div>
+          <OrdersManagerPanel orders={orders} onRefresh={loadAllCmsData} />
         </div>
       )}
 

@@ -1,6 +1,11 @@
 import { NextResponse } from 'next/server';
 import { isAdminAuthenticated } from '@/lib/adminAuth';
-import { createProduct, getAllProducts, getAllProductSummaries } from '@/lib/cmsStore';
+import {
+  createProduct,
+  getAllProducts,
+  getAllProductSummaries,
+  reorderProducts
+} from '@/lib/cmsStore';
 import { Product } from '@/types/store';
 
 const PUBLIC_CACHE_HEADERS = {
@@ -92,5 +97,26 @@ export async function POST(request: Request) {
     return NextResponse.json({ product: created }, { status: 201 });
   } catch {
     return NextResponse.json({ error: 'Unable to create product.' }, { status: 400 });
+  }
+}
+
+export async function PUT(request: Request) {
+  const isAdmin = await isAdminAuthenticated();
+  if (!isAdmin) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+
+  try {
+    const body = (await request.json()) as { orderedIds?: string[] };
+    if (!Array.isArray(body.orderedIds) || body.orderedIds.length === 0) {
+      return NextResponse.json(
+        { error: 'orderedIds array is required.' },
+        { status: 400 }
+      );
+    }
+    const products = await reorderProducts(body.orderedIds);
+    return NextResponse.json({ products });
+  } catch {
+    return NextResponse.json({ error: 'Unable to reorder products.' }, { status: 400 });
   }
 }
