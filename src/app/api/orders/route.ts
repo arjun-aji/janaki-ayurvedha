@@ -49,7 +49,11 @@ export async function POST(request: Request) {
       price: Math.max(0, Number(item.price) || 0),
       image: String(item.image || ''),
       slug: String(item.slug || ''),
-      quantity: Math.max(1, Math.floor(Number(item.quantity) || 1))
+      quantity: Math.max(1, Math.floor(Number(item.quantity) || 1)),
+      weightGrams:
+        typeof item.weightGrams === 'number' && item.weightGrams > 0
+          ? item.weightGrams
+          : undefined
     }));
 
     const subtotal = sanitizedItems.reduce(

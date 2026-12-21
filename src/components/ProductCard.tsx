@@ -2,7 +2,7 @@
 
 import React from 'react';
 import Link from 'next/link';
-import { Heart, ShoppingCart } from 'lucide-react';
+import { Heart, Leaf, ShoppingCart } from 'lucide-react';
 import { useStore } from '@/context/StoreContext';
 import { Product } from '@/types/store';
 
@@ -58,12 +58,18 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, compactMobile
           </button>
 
           <Link href={`/product/${product.slug}`} prefetch={false} className="block w-full h-full">
-            <img
-              src={product.image}
-              alt={`${product.name} — ${product.brandName}`}
-              loading="lazy"
-              className="w-full h-full object-cover mix-blend-multiply group-hover:scale-[1.03] transition-transform duration-300"
-            />
+            {product.image ? (
+              <img
+                src={product.image}
+                alt={`${product.name} — ${product.brandName}`}
+                loading="lazy"
+                className="w-full h-full object-cover mix-blend-multiply group-hover:scale-[1.03] transition-transform duration-300"
+              />
+            ) : (
+              <div className="w-full h-full flex items-center justify-center text-botanical/35">
+                <Leaf className="w-10 h-10" />
+              </div>
+            )}
           </Link>
         </div>
 

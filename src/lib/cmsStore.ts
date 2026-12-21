@@ -120,9 +120,13 @@ function normalizeProduct(raw: Partial<Product>): Product {
     typeof raw.price === 'number' && !Number.isNaN(raw.price)
       ? raw.price
       : salePrice ?? regularPrice;
-  const image = raw.image?.trim() || FALLBACK_IMAGE;
+  const image = typeof raw.image === 'string' ? raw.image.trim() : '';
   const gallery =
-    Array.isArray(raw.gallery) && raw.gallery.length > 0 ? raw.gallery : [image];
+    Array.isArray(raw.gallery) && raw.gallery.length > 0
+      ? raw.gallery
+      : image
+      ? [image]
+      : [];
   const variants =
     Array.isArray(raw.variants) && raw.variants.length > 0
       ? raw.variants
@@ -625,6 +629,10 @@ const PRODUCT_SUMMARY_PROJECTION = {
   stockCount: 1,
   sku: 1,
   weightQuantity: 1,
+  weightGrams: 1,
+  lengthCm: 1,
+  widthCm: 1,
+  heightCm: 1,
   status: 1,
   featured: 1,
   bestseller: 1,
@@ -685,6 +693,10 @@ async function loadProductsUncached(
                 stockCount: p.stockCount,
                 sku: p.sku,
                 weightQuantity: p.weightQuantity,
+                weightGrams: p.weightGrams,
+                lengthCm: p.lengthCm,
+                widthCm: p.widthCm,
+                heightCm: p.heightCm,
                 status: p.status,
                 featured: p.featured,
                 bestseller: p.bestseller,
@@ -781,7 +793,7 @@ export async function createProduct(input: Omit<Product, 'id'>): Promise<Product
       id: `prod-${Date.now()}`,
       slug: uniqueSlug,
       price: effectivePrice,
-      gallery: input.gallery?.length ? input.gallery : [input.image],
+      gallery: input.gallery?.length ? input.gallery : input.image ? [input.image] : [],
       variants: input.variants?.length
         ? input.variants
         : [

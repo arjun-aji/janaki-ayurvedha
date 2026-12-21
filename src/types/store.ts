@@ -86,6 +86,10 @@ export interface Product {
   stockStatus: StockStatus;
   stockCount?: number;
   weightQuantity?: string;
+  weightGrams?: number;
+  lengthCm?: number;
+  widthCm?: number;
+  heightCm?: number;
   sku?: string;
   status: ProductStatus;
   featured?: boolean;
@@ -170,6 +174,7 @@ export interface CartItem {
   image: string;
   slug: string;
   quantity: number;
+  weightGrams?: number;
 }
 
 export interface CheckoutFormData {
@@ -222,6 +227,7 @@ export interface OrderItem {
   image: string;
   slug: string;
   quantity: number;
+  weightGrams?: number;
 }
 
 export interface Order {

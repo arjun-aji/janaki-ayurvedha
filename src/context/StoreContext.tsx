@@ -132,7 +132,8 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             price: chosenVariant.price,
             image: product.image,
             slug: product.slug,
-            quantity
+            quantity,
+            weightGrams: product.weightGrams
           }
         ];
       });

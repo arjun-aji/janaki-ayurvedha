@@ -63,20 +63,33 @@ export async function POST(request: Request) {
       stockStatus: body.stockStatus || 'in_stock',
       stockCount: body.stockCount !== undefined ? Number(body.stockCount) : 25,
       weightQuantity: body.weightQuantity?.trim(),
+      weightGrams:
+        body.weightGrams !== undefined && body.weightGrams !== null
+          ? Number(body.weightGrams) || undefined
+          : undefined,
+      lengthCm:
+        body.lengthCm !== undefined && body.lengthCm !== null
+          ? Number(body.lengthCm) || undefined
+          : undefined,
+      widthCm:
+        body.widthCm !== undefined && body.widthCm !== null
+          ? Number(body.widthCm) || undefined
+          : undefined,
+      heightCm:
+        body.heightCm !== undefined && body.heightCm !== null
+          ? Number(body.heightCm) || undefined
+          : undefined,
       sku: body.sku?.trim(),
       status: body.status || 'active',
       featured: Boolean(body.featured),
       bestseller: Boolean(body.bestseller),
       popularity: body.popularity ?? 80,
-      image:
-        body.image?.trim() ||
-        'https://pub-a948265a0c83439785a702f698d4b25b.r2.dev/site/product-chyawanprash.jpg',
-      gallery: body.gallery?.length
-        ? body.gallery
-        : [
-            body.image?.trim() ||
-              'https://pub-a948265a0c83439785a702f698d4b25b.r2.dev/site/product-chyawanprash.jpg'
-          ],
+      image: body.image?.trim() || '',
+      gallery: Array.isArray(body.gallery)
+        ? body.gallery.filter(Boolean)
+        : body.image?.trim()
+        ? [body.image.trim()]
+        : [],
       variants: body.variants || [],
       mainIngredients: body.mainIngredients?.trim(),
       ingredientsDetails: body.ingredientsDetails || [],

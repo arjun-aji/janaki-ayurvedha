@@ -10,15 +10,19 @@ import {
   ExternalLink,
   FileText,
   Layers,
+  Leaf,
   Lock,
   LogOut,
   Package,
   Plus,
+  Ruler,
   Save,
+  Search,
   Settings,
   ShoppingBag,
   Trash2,
-  Upload
+  Upload,
+  X
 } from 'lucide-react';
 import { BrandsManagerPanel } from '@/components/admin/BrandsManagerPanel';
 import { InventoryManagerPanel } from '@/components/admin/InventoryManagerPanel';
@@ -63,6 +67,10 @@ interface ProductFormState {
   stockStatus: StockStatus;
   stockCount: string;
   weightQuantity: string;
+  weightGrams: string;
+  lengthCm: string;
+  widthCm: string;
+  heightCm: string;
   sku: string;
   status: ProductStatus;
   featured: boolean;
@@ -123,21 +131,25 @@ function emptyProductForm(defaultBrandId = ''): ProductFormState {
     name: '',
     slug: '',
     brandId: defaultBrandId,
-    category: 'Classical Churnas',
+    category: '',
     shortDescription: '',
     fullDescription: '',
     regularPrice: '',
     salePrice: '',
     stockStatus: 'in_stock',
-    stockCount: '25',
+    stockCount: '',
     weightQuantity: '',
+    weightGrams: '',
+    lengthCm: '',
+    widthCm: '',
+    heightCm: '',
     sku: '',
     status: 'active',
     featured: false,
     bestseller: false,
-    popularity: '90',
-    image: 'https://pub-a948265a0c83439785a702f698d4b25b.r2.dev/site/product-chyawanprash.jpg',
-    gallery: ['https://pub-a948265a0c83439785a702f698d4b25b.r2.dev/site/product-chyawanprash.jpg'],
+    popularity: '',
+    image: '',
+    gallery: [],
     mainIngredients: '',
     ingredientsDetails: [],
     indications: '',
@@ -156,15 +168,14 @@ function emptyProductForm(defaultBrandId = ''): ProductFormState {
     associatedBlogId: '',
     newBlogTitle: '',
     newBlogSlug: '',
-    newBlogCategory: 'Classical Formulations',
-    newBlogImage: 'https://pub-a948265a0c83439785a702f698d4b25b.r2.dev/site/ayurveda-way.jpg',
+    newBlogCategory: '',
+    newBlogImage: '',
     newBlogShortIntro: '',
-    newBlogContent:
-      '<h2>Overview</h2><p>Provide client-approved educational context, traditional ingredients, and safety precautions here.</p>',
+    newBlogContent: '',
     newBlogKeywords: '',
     newBlogMetaTitle: '',
     newBlogMetaDescription: '',
-    newBlogAuthor: 'Janaki Ayurvedha Editorial Desk',
+    newBlogAuthor: '',
     newBlogStatus: 'published'
   };
 }
@@ -207,6 +218,8 @@ export const AdminDashboardClient: React.FC = () => {
 
   // Forms
   const [productForm, setProductForm] = useState<ProductFormState>(() => emptyProductForm());
+  const [isProductModalOpen, setIsProductModalOpen] = useState(false);
+  const [catalogSearch, setCatalogSearch] = useState('');
   const [galleryInput, setGalleryInput] = useState('');
   const [savingProduct, setSavingProduct] = useState(false);
 
@@ -340,6 +353,12 @@ export const AdminDashboardClient: React.FC = () => {
   };
 
   // ---------- Product Handlers ----------
+  const openAddProductModal = () => {
+    setProductForm(emptyProductForm(brands[0]?.id || ''));
+    setGalleryInput('');
+    setIsProductModalOpen(true);
+  };
+
   const handleEditProduct = (p: Product) => {
     setProductForm({
       id: p.id,
@@ -352,15 +371,19 @@ export const AdminDashboardClient: React.FC = () => {
       regularPrice: String(p.regularPrice),
       salePrice: p.salePrice ? String(p.salePrice) : '',
       stockStatus: p.stockStatus,
-      stockCount: p.stockCount !== undefined ? String(p.stockCount) : '25',
+      stockCount: p.stockCount !== undefined ? String(p.stockCount) : '',
       weightQuantity: p.weightQuantity || '',
+      weightGrams: p.weightGrams !== undefined ? String(p.weightGrams) : '',
+      lengthCm: p.lengthCm !== undefined ? String(p.lengthCm) : '',
+      widthCm: p.widthCm !== undefined ? String(p.widthCm) : '',
+      heightCm: p.heightCm !== undefined ? String(p.heightCm) : '',
       sku: p.sku || '',
       status: p.status,
       featured: Boolean(p.featured),
       bestseller: Boolean(p.bestseller),
-      popularity: String(p.popularity ?? 80),
-      image: p.image,
-      gallery: p.gallery.length ? p.gallery : [p.image],
+      popularity: p.popularity !== undefined ? String(p.popularity) : '',
+      image: p.image || '',
+      gallery: p.gallery.length ? p.gallery : p.image ? [p.image] : [],
       mainIngredients: p.mainIngredients || '',
       ingredientsDetails: p.ingredientsDetails || [],
       indications: p.indications || '',
@@ -379,18 +402,18 @@ export const AdminDashboardClient: React.FC = () => {
       associatedBlogId: p.associatedBlogId || '',
       newBlogTitle: '',
       newBlogSlug: '',
-      newBlogCategory: 'Classical Formulations',
-      newBlogImage: 'https://pub-a948265a0c83439785a702f698d4b25b.r2.dev/site/ayurveda-way.jpg',
+      newBlogCategory: '',
+      newBlogImage: '',
       newBlogShortIntro: '',
-      newBlogContent:
-        '<h2>Overview</h2><p>Provide client-approved educational context, traditional ingredients, and precautions here.</p>',
+      newBlogContent: '',
       newBlogKeywords: '',
       newBlogMetaTitle: '',
       newBlogMetaDescription: '',
-      newBlogAuthor: 'Janaki Ayurvedha Editorial Desk',
+      newBlogAuthor: '',
       newBlogStatus: 'published'
     });
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    setGalleryInput('');
+    setIsProductModalOpen(true);
   };
 
   const handleSaveProduct = async (e: React.FormEvent) => {
@@ -476,20 +499,29 @@ export const AdminDashboardClient: React.FC = () => {
         stockStatus: productForm.stockStatus,
         stockCount: Number(productForm.stockCount) || 0,
         weightQuantity: productForm.weightQuantity.trim(),
+        weightGrams: productForm.weightGrams.trim()
+          ? Number(productForm.weightGrams) || undefined
+          : undefined,
+        lengthCm: productForm.lengthCm.trim()
+          ? Number(productForm.lengthCm) || undefined
+          : undefined,
+        widthCm: productForm.widthCm.trim()
+          ? Number(productForm.widthCm) || undefined
+          : undefined,
+        heightCm: productForm.heightCm.trim()
+          ? Number(productForm.heightCm) || undefined
+          : undefined,
         sku: productForm.sku.trim(),
         status: productForm.status,
         featured: productForm.featured,
         bestseller: productForm.bestseller,
-        popularity: Number(productForm.popularity) || 80,
-        image:
-          productForm.image.trim() ||
-          'https://pub-a948265a0c83439785a702f698d4b25b.r2.dev/site/product-chyawanprash.jpg',
+        popularity: productForm.popularity.trim() ? Number(productForm.popularity) || 80 : 80,
+        image: productForm.image.trim(),
         gallery: productForm.gallery.length
           ? productForm.gallery
-          : [
-              productForm.image.trim() ||
-                'https://pub-a948265a0c83439785a702f698d4b25b.r2.dev/site/product-chyawanprash.jpg'
-            ],
+          : productForm.image.trim()
+          ? [productForm.image.trim()]
+          : [],
         mainIngredients: productForm.mainIngredients.trim(),
         ingredientsDetails: productForm.ingredientsDetails.filter((i) => i.name.trim()),
         indications: productForm.indications.trim(),
@@ -541,6 +573,7 @@ export const AdminDashboardClient: React.FC = () => {
 
       showToast(productForm.id ? 'Product updated successfully' : 'New product published');
       setProductForm(emptyProductForm(brands[0]?.id || ''));
+      setIsProductModalOpen(false);
       await loadAllCmsData();
     } finally {
       setSavingProduct(false);
@@ -830,79 +863,89 @@ export const AdminDashboardClient: React.FC = () => {
 
       {/* ==================== TAB 1: PRODUCTS ==================== */}
       {activeTab === 'products' && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 items-start">
-          {/* Product Editor Form */}
-          <form
-            onSubmit={handleSaveProduct}
-            className="lg:col-span-7 bg-white rounded-2xl border border-ink/10 p-6 space-y-6"
-          >
-            <div className="flex items-center justify-between">
-              <h2 className="font-serif text-xl font-bold text-ink">
-                {productForm.id ? 'Edit Product' : 'Add New Product'}
-              </h2>
-              {productForm.id && (
-                <button
-                  type="button"
-                  onClick={() => setProductForm(emptyProductForm(brands[0]?.id || ''))}
-                  className="text-xs font-semibold text-forest hover:underline"
-                >
-                  + Create New Instead
-                </button>
-              )}
-            </div>
-
-            {/* Basic Product Info */}
-            <div className="space-y-3.5">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-botanical">
-                1. Basic Product Information
-              </h3>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                <div>
-                  <label className="block text-xs font-semibold text-ink/75 mb-1">
-                    Product Name *
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={productForm.name}
-                    onChange={(e) => setProductForm({ ...productForm, name: e.target.value })}
-                    placeholder="e.g., Oushadhi Pramehoushadhi Choornam"
-                    className="w-full px-3 py-2 rounded-xl border border-ink/15 text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-ink/75 mb-1">
-                    URL Slug
-                  </label>
-                  <input
-                    type="text"
-                    value={productForm.slug}
-                    onChange={(e) => setProductForm({ ...productForm, slug: e.target.value })}
-                    placeholder="auto-generated-from-name"
-                    className="w-full px-3 py-2 rounded-xl border border-ink/15 text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-ink/75 mb-1">Brand *</label>
-                  <select
-                    value={productForm.brandId}
-                    onChange={(e) => setProductForm({ ...productForm, brandId: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl border border-ink/15 text-sm bg-white"
+        <div className="space-y-5">
+          {isProductModalOpen && (
+            <div
+              className="fixed inset-0 z-50 bg-ink/55 backdrop-blur-[2px] flex items-start justify-center p-3 sm:p-6 overflow-y-auto"
+              role="dialog"
+              aria-modal="true"
+              aria-label={productForm.id ? 'Edit Product' : 'Add New Product'}
+            >
+              <form
+                onSubmit={handleSaveProduct}
+                className="relative w-full max-w-3xl my-4 bg-white rounded-2xl border border-ink/10 p-5 sm:p-7 space-y-6 shadow-2xl"
+              >
+                <div className="flex items-center justify-between border-b border-ink/10 pb-3.5">
+                  <div>
+                    <h2 className="font-serif text-xl sm:text-2xl font-bold text-ink">
+                      {productForm.id ? 'Edit Product' : 'Add New Product'}
+                    </h2>
+                    <p className="text-xs text-ink/60 mt-0.5">
+                      Enter product details, shipping weight/dimensions, and optional Ayurvedic info.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setIsProductModalOpen(false)}
+                    className="w-9 h-9 rounded-full inline-flex items-center justify-center hover:bg-sage text-ink/70"
+                    aria-label="Close product modal"
                   >
-                    {brands.map((b) => (
-                      <option key={b.id} value={b.id}>
-                        {b.name}
-                      </option>
-                    ))}
-                  </select>
+                    <X className="w-5 h-5" />
+                  </button>
                 </div>
-                <div>
-                  <label className="block text-xs font-semibold text-ink/75 mb-1">Category</label>
-                  <input
-                    type="text"
-                    value={productForm.category}
-                    onChange={(e) => setProductForm({ ...productForm, category: e.target.value })}
-                    placeholder="Classical Churnas, Skin Care..."
+
+                {/* Basic Product Info */}
+                <div className="space-y-3.5">
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-botanical">
+                    1. Basic Product Information
+                  </h3>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                    <div>
+                      <label className="block text-xs font-semibold text-ink/75 mb-1">
+                        Product Name *
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={productForm.name}
+                        onChange={(e) => setProductForm({ ...productForm, name: e.target.value })}
+                        placeholder="e.g., Oushadhi Pramehoushadhi Choornam"
+                        className="w-full px-3 py-2 rounded-xl border border-ink/15 text-sm"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-ink/75 mb-1">
+                        URL Slug
+                      </label>
+                      <input
+                        type="text"
+                        value={productForm.slug}
+                        onChange={(e) => setProductForm({ ...productForm, slug: e.target.value })}
+                        placeholder="auto-generated-from-name"
+                        className="w-full px-3 py-2 rounded-xl border border-ink/15 text-sm"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-ink/75 mb-1">Brand *</label>
+                      <select
+                        value={productForm.brandId}
+                        onChange={(e) => setProductForm({ ...productForm, brandId: e.target.value })}
+                        className="w-full px-3 py-2 rounded-xl border border-ink/15 text-sm bg-white"
+                      >
+                        {brands.map((b) => (
+                          <option key={b.id} value={b.id}>
+                            {b.name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-ink/75 mb-1">Category</label>
+                      <input
+                        type="text"
+                        value={productForm.category}
+                        onChange={(e) => setProductForm({ ...productForm, category: e.target.value })}
+                        placeholder="e.g., Classical Churnas, Skin Care"
                     className="w-full px-3 py-2 rounded-xl border border-ink/15 text-sm"
                   />
                 </div>
@@ -960,6 +1003,21 @@ export const AdminDashboardClient: React.FC = () => {
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-ink/75 mb-1">
+                    Stock Count
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={productForm.stockCount}
+                    onChange={(e) =>
+                      setProductForm({ ...productForm, stockCount: e.target.value })
+                    }
+                    placeholder="e.g., 25"
+                    className="w-full px-3 py-2 rounded-xl border border-ink/15 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-ink/75 mb-1">
                     Stock Availability
                   </label>
                   <select
@@ -977,7 +1035,7 @@ export const AdminDashboardClient: React.FC = () => {
                     <option value="out_of_stock">Out of Stock</option>
                   </select>
                 </div>
-                <div>
+                <div className="sm:col-span-2">
                   <label className="block text-xs font-semibold text-ink/75 mb-1">
                     Product Status
                   </label>
@@ -992,6 +1050,82 @@ export const AdminDashboardClient: React.FC = () => {
                     <option value="draft">Draft (Hidden from Sitemap &amp; Shop)</option>
                     <option value="out_of_stock">Out of Stock</option>
                   </select>
+                </div>
+              </div>
+
+              {/* Shipping Weight & Dimensions */}
+              <div className="p-4 rounded-xl bg-cream/70 border border-ink/10 space-y-3">
+                <div className="flex items-center gap-2">
+                  <Ruler className="w-4 h-4 text-botanical" />
+                  <span className="text-xs font-bold uppercase tracking-wider text-botanical">
+                    Shipping Weight &amp; Package Dimensions (Used for Shipping Calculation)
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  <div>
+                    <label className="block text-[11px] font-semibold text-ink/75 mb-1">
+                      Weight (grams)
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      step="1"
+                      value={productForm.weightGrams}
+                      onChange={(e) =>
+                        setProductForm({ ...productForm, weightGrams: e.target.value })
+                      }
+                      placeholder="e.g., 250"
+                      className="w-full px-3 py-2 rounded-xl border border-ink/15 bg-white text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold text-ink/75 mb-1">
+                      Length (cm)
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      step="0.1"
+                      value={productForm.lengthCm}
+                      onChange={(e) =>
+                        setProductForm({ ...productForm, lengthCm: e.target.value })
+                      }
+                      placeholder="e.g., 12"
+                      className="w-full px-3 py-2 rounded-xl border border-ink/15 bg-white text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold text-ink/75 mb-1">
+                      Width (cm)
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      step="0.1"
+                      value={productForm.widthCm}
+                      onChange={(e) =>
+                        setProductForm({ ...productForm, widthCm: e.target.value })
+                      }
+                      placeholder="e.g., 8"
+                      className="w-full px-3 py-2 rounded-xl border border-ink/15 bg-white text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold text-ink/75 mb-1">
+                      Height (cm)
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      step="0.1"
+                      value={productForm.heightCm}
+                      onChange={(e) =>
+                        setProductForm({ ...productForm, heightCm: e.target.value })
+                      }
+                      placeholder="e.g., 6"
+                      className="w-full px-3 py-2 rounded-xl border border-ink/15 bg-white text-sm"
+                    />
+                  </div>
                 </div>
               </div>
 
@@ -1507,117 +1641,188 @@ export const AdminDashboardClient: React.FC = () => {
               )}
             </div>
 
-            <button
-              type="submit"
-              disabled={savingProduct}
-              className="w-full py-3 px-6 rounded-full bg-forest hover:bg-botanical text-white text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors disabled:opacity-50"
-            >
-              <Save className="w-4 h-4" />
-              <span>
-                {savingProduct
-                  ? 'Saving Product...'
-                  : productForm.id
-                  ? 'Save Product Changes'
-                  : 'Save & Publish Product'}
-              </span>
-            </button>
-          </form>
+                <div className="pt-3 border-t border-ink/10 flex flex-wrap items-center justify-end gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setIsProductModalOpen(false)}
+                    className="px-5 py-2.5 rounded-full border border-ink/20 text-sm font-semibold text-ink/80 hover:bg-cream"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={savingProduct}
+                    className="py-2.5 px-7 rounded-full bg-forest hover:bg-botanical text-white text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors disabled:opacity-50"
+                  >
+                    <Save className="w-4 h-4" />
+                    <span>
+                      {savingProduct
+                        ? 'Saving Product...'
+                        : productForm.id
+                        ? 'Save Product Changes'
+                        : 'Add & Save Product'}
+                    </span>
+                  </button>
+                </div>
+              </form>
+            </div>
+          )}
 
-          {/* Existing Products List */}
-          <div className="lg:col-span-5 space-y-3">
-            <div className="flex items-center justify-between gap-2">
+          {/* Full-Width Catalogue Header + Search + Add Button */}
+          <div className="bg-white rounded-2xl border border-ink/10 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
               <h2 className="font-serif text-xl font-bold text-ink">
                 Catalogue ({products.length})
               </h2>
-              <span className="text-[11px] text-ink/60">
-                Use arrows to set display order
-              </span>
+              <p className="text-xs text-ink/60 mt-0.5">
+                Arrange display order with arrows, edit product details, or delete items.
+              </p>
             </div>
-            <div className="space-y-3 max-h-[820px] overflow-y-auto pr-1">
-              {products.map((p, idx) => (
-                <div
-                  key={p.id}
-                  className="bg-white rounded-2xl border border-ink/10 p-3.5 flex items-start justify-between gap-2.5"
-                >
-                  <div className="flex items-start gap-2.5 min-w-0">
-                    <div className="flex flex-col items-center gap-1 shrink-0 pt-0.5">
-                      <button
-                        type="button"
-                        disabled={reorderingProducts || idx === 0}
-                        onClick={() => moveProduct(idx, -1)}
-                        className="w-6 h-6 rounded-md border border-ink/10 inline-flex items-center justify-center hover:bg-sage disabled:opacity-30"
-                        title="Move up in catalogue"
-                        aria-label={`Move ${p.name} up`}
-                      >
-                        <ArrowUp className="w-3.5 h-3.5" />
-                      </button>
-                      <span className="text-[10px] font-bold text-ink/50">#{idx + 1}</span>
-                      <button
-                        type="button"
-                        disabled={reorderingProducts || idx === products.length - 1}
-                        onClick={() => moveProduct(idx, 1)}
-                        className="w-6 h-6 rounded-md border border-ink/10 inline-flex items-center justify-center hover:bg-sage disabled:opacity-30"
-                        title="Move down in catalogue"
-                        aria-label={`Move ${p.name} down`}
-                      >
-                        <ArrowDown className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                    <img
-                      src={p.image}
-                      alt={p.name}
-                      className="w-14 h-14 rounded-xl object-cover bg-cream shrink-0"
-                    />
-                    <div className="min-w-0">
-                      <p className="font-semibold text-sm text-ink truncate">{p.name}</p>
-                      <p className="text-xs text-ink/60">
-                        {p.brandName} • ₹{p.price} •{' '}
-                        <span className="uppercase font-semibold">{p.status}</span>
-                      </p>
-                      <p className="text-[11px] text-ink/55 mt-0.5">
-                        Stock: <strong>{p.stockCount ?? 25}</strong> (
-                        {p.stockStatus === 'out_of_stock'
-                          ? 'Out of Stock'
-                          : p.stockStatus === 'low_stock'
-                          ? 'Low Stock'
-                          : 'In Stock'}
-                        )
-                      </p>
-                      {p.enableEducationalArticle && p.associatedBlogId && (
-                        <p className="text-[11px] text-botanical mt-0.5">
-                          Linked educational blog enabled
-                        </p>
+
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+              <div className="relative">
+                <Search className="w-4 h-4 text-ink/45 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <input
+                  type="search"
+                  value={catalogSearch}
+                  onChange={(e) => setCatalogSearch(e.target.value)}
+                  placeholder="Search catalogue..."
+                  className="w-full sm:w-64 pl-9 pr-3 py-2 rounded-xl bg-cream/70 border border-ink/10 text-sm focus:outline-none focus:border-forest"
+                />
+              </div>
+
+              <button
+                type="button"
+                onClick={openAddProductModal}
+                className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full bg-forest hover:bg-botanical text-white text-sm font-semibold transition-colors shrink-0"
+              >
+                <Plus className="w-4 h-4" />
+                <span>Add Product</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Full-Width Catalogue Products List */}
+          <div className="space-y-2.5">
+            {products
+              .filter((p) => {
+                if (!catalogSearch.trim()) return true;
+                const q = catalogSearch.trim().toLowerCase();
+                return (
+                  p.name.toLowerCase().includes(q) ||
+                  p.brandName.toLowerCase().includes(q) ||
+                  (p.sku || '').toLowerCase().includes(q)
+                );
+              })
+              .map((p, idx) => {
+                const isFiltering = catalogSearch.trim().length > 0;
+                const dims = [p.lengthCm, p.widthCm, p.heightCm].filter(
+                  (n) => typeof n === 'number' && n > 0
+                );
+                return (
+                  <div
+                    key={p.id}
+                    className="bg-white rounded-2xl border border-ink/10 p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="flex flex-col items-center gap-0.5 shrink-0">
+                        <button
+                          type="button"
+                          disabled={isFiltering || reorderingProducts || idx === 0}
+                          onClick={() => moveProduct(idx, -1)}
+                          className="w-7 h-6 rounded-md border border-ink/10 inline-flex items-center justify-center hover:bg-sage disabled:opacity-30"
+                          title={isFiltering ? 'Clear search to reorder' : 'Move up in catalogue'}
+                          aria-label={`Move ${p.name} up`}
+                        >
+                          <ArrowUp className="w-3.5 h-3.5" />
+                        </button>
+                        <span className="text-[10px] font-bold text-ink/50">#{idx + 1}</span>
+                        <button
+                          type="button"
+                          disabled={isFiltering || reorderingProducts || idx === products.length - 1}
+                          onClick={() => moveProduct(idx, 1)}
+                          className="w-7 h-6 rounded-md border border-ink/10 inline-flex items-center justify-center hover:bg-sage disabled:opacity-30"
+                          title={isFiltering ? 'Clear search to reorder' : 'Move down in catalogue'}
+                          aria-label={`Move ${p.name} down`}
+                        >
+                          <ArrowDown className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+
+                      {p.image ? (
+                        <img
+                          src={p.image}
+                          alt={p.name}
+                          className="w-14 h-14 rounded-xl object-cover bg-cream shrink-0 border border-ink/5"
+                        />
+                      ) : (
+                        <div className="w-14 h-14 rounded-xl bg-cream shrink-0 border border-ink/5 flex items-center justify-center text-botanical/40">
+                          <Leaf className="w-6 h-6" />
+                        </div>
                       )}
+
+                      <div className="min-w-0">
+                        <p className="font-semibold text-sm sm:text-[15px] text-ink truncate">
+                          {p.name}
+                        </p>
+                        <p className="text-xs text-ink/65">
+                          {p.brandName} • ₹{p.price}
+                          {p.category ? ` • ${p.category}` : ''} •{' '}
+                          <span className="uppercase font-semibold">{p.status}</span>
+                        </p>
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-ink/55 mt-0.5">
+                          <span>
+                            Stock: <strong>{p.stockCount ?? 0}</strong> (
+                            {p.stockStatus === 'out_of_stock'
+                              ? 'Out of Stock'
+                              : p.stockStatus === 'low_stock'
+                              ? 'Low Stock'
+                              : 'In Stock'}
+                            )
+                          </span>
+                          {typeof p.weightGrams === 'number' && p.weightGrams > 0 && (
+                            <span>Ship Wt: {p.weightGrams} g</span>
+                          )}
+                          {dims.length === 3 && (
+                            <span>
+                              Size: {p.lengthCm}×{p.widthCm}×{p.heightCm} cm
+                            </span>
+                          )}
+                          {p.enableEducationalArticle && p.associatedBlogId && (
+                            <span className="text-botanical font-medium">Blog linked</span>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
+                      <Link
+                        href={`/product/${p.slug}`}
+                        target="_blank"
+                        className="p-2 rounded-lg hover:bg-sage text-ink/60 border border-ink/10"
+                        title="Preview live product"
+                      >
+                        <ExternalLink className="w-4 h-4" />
+                      </Link>
+                      <button
+                        type="button"
+                        onClick={() => handleEditProduct(p)}
+                        className="px-3.5 py-1.5 rounded-lg bg-sage text-forest text-xs font-semibold hover:bg-forest hover:text-white transition-colors"
+                      >
+                        Edit
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteProduct(p.id)}
+                        className="p-2 rounded-lg text-red-700 hover:bg-red-50 border border-red-100"
+                        title="Delete product"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
                     </div>
                   </div>
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    <Link
-                      href={`/product/${p.slug}`}
-                      target="_blank"
-                      className="p-1.5 rounded-lg hover:bg-sage text-ink/60"
-                      title="Preview live product"
-                    >
-                      <ExternalLink className="w-3.5 h-3.5" />
-                    </Link>
-                    <button
-                      type="button"
-                      onClick={() => handleEditProduct(p)}
-                      className="px-2.5 py-1 rounded-lg bg-sage text-forest text-xs font-semibold"
-                    >
-                      Edit
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleDeleteProduct(p.id)}
-                      className="p-1.5 rounded-lg text-red-700 hover:bg-red-50"
-                      title="Delete product"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
+                );
+              })}
           </div>
         </div>
       )}

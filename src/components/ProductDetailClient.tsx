@@ -12,6 +12,7 @@ import {
   ChevronRight,
   Heart,
   Info,
+  Leaf,
   Minus,
   Plus,
   ShoppingCart,
@@ -171,8 +172,15 @@ export const ProductDetailClient: React.FC<ProductDetailClientProps> = ({
     product.presentation ||
     product.classicalReference ||
     product.manufacturerInfo ||
-    product.additionalInfo
+    product.additionalInfo ||
+    product.weightGrams ||
+    product.lengthCm ||
+    product.widthCm ||
+    product.heightCm
   ) {
+    const dimParts = [product.lengthCm, product.widthCm, product.heightCm].filter(
+      (n) => typeof n === 'number' && n > 0
+    );
     accordionBlocks.push({
       id: 'additional',
       title: 'Additional Product Information & Classification',
@@ -182,6 +190,20 @@ export const ProductDetailClient: React.FC<ProductDetailClientProps> = ({
             <div>
               <dt className="font-semibold text-ink">Presentation</dt>
               <dd className="text-ink/75">{product.presentation}</dd>
+            </div>
+          )}
+          {typeof product.weightGrams === 'number' && product.weightGrams > 0 && (
+            <div>
+              <dt className="font-semibold text-ink">Shipping Weight</dt>
+              <dd className="text-ink/75">{product.weightGrams} g</dd>
+            </div>
+          )}
+          {dimParts.length === 3 && (
+            <div>
+              <dt className="font-semibold text-ink">Dimensions (L × W × H)</dt>
+              <dd className="text-ink/75">
+                {product.lengthCm} × {product.widthCm} × {product.heightCm} cm
+              </dd>
             </div>
           )}
           {product.classicalReference && (
@@ -230,11 +252,17 @@ export const ProductDetailClient: React.FC<ProductDetailClientProps> = ({
         {/* Gallery */}
         <div className="lg:col-span-5 space-y-3">
           <div className="aspect-square rounded-2xl bg-white border border-ink/10 overflow-hidden">
-            <img
-              src={gallery[selectedImage] || product.image}
-              alt={`${product.name} — ${product.brandName}`}
-              className="w-full h-full object-cover"
-            />
+            {gallery[selectedImage] || product.image ? (
+              <img
+                src={gallery[selectedImage] || product.image}
+                alt={`${product.name} — ${product.brandName}`}
+                className="w-full h-full object-cover"
+              />
+            ) : (
+              <div className="w-full h-full flex items-center justify-center text-botanical/35 bg-cream">
+                <Leaf className="w-16 h-16" />
+              </div>
+            )}
           </div>
 
           {gallery.length > 1 && (
