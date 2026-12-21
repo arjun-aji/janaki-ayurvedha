@@ -196,7 +196,7 @@ function normalizeSiteSettings(raw: Partial<SiteSettings>): SiteSettings {
   };
 }
 
-function createDefaultSiteSettings(): SiteSettings {
+export function createDefaultSiteSettings(): SiteSettings {
   return {
     id: 'default',
     name: STORE_INFO.name,

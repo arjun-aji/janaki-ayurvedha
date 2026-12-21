@@ -8,7 +8,7 @@ import { SearchModal } from '@/components/SearchModal';
 import { ToastContainer } from '@/components/ToastContainer';
 import { WhatsAppFloat } from '@/components/WhatsAppFloat';
 import { StoreProvider } from '@/context/StoreContext';
-import { getAllBrands, getSiteSettings } from '@/lib/cmsStore';
+import { createDefaultSiteSettings, getAllBrands, getSiteSettings } from '@/lib/cmsStore';
 import { buildOrganizationJsonLd } from '@/lib/seo';
 import './globals.css';
 
@@ -38,8 +38,16 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const [brands, settings] = await Promise.all([getAllBrands(), getSiteSettings()]);
-  const orgJsonLd = buildOrganizationJsonLd(settings);
+  let brands: Awaited<ReturnType<typeof getAllBrands>> = [];
+  let settings: Awaited<ReturnType<typeof getSiteSettings>> | undefined;
+  try {
+    [brands, settings] = await Promise.all([getAllBrands(), getSiteSettings()]);
+  } catch {
+    brands = [];
+  }
+
+  const safeSettings = settings ?? createDefaultSiteSettings();
+  const orgJsonLd = buildOrganizationJsonLd(safeSettings);
 
   return (
     <html lang="en" className={`${inter.variable} ${lora.variable}`}>
@@ -51,12 +59,12 @@ export default async function RootLayout({
         <StoreProvider>
           <Header />
           <main className="flex-1">{children}</main>
-          <Footer brands={brands} settings={settings} />
+          <Footer brands={brands} settings={safeSettings} />
           <CartDrawer />
           <SearchModal />
           <AccountModal />
           <ToastContainer />
-          <WhatsAppFloat whatsappUrl={settings.whatsappUrl} />
+          <WhatsAppFloat whatsappUrl={safeSettings.whatsappUrl} />
         </StoreProvider>
       </body>
     </html>
