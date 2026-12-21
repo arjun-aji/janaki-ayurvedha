@@ -22,10 +22,11 @@ export async function getMongoDb(): Promise<Db | null> {
 
   if (!globalForMongo.__mongoClientPromise) {
     const client = new MongoClient(uri, {
-      serverSelectionTimeoutMS: 4500,
-      connectTimeoutMS: 4500,
-      socketTimeoutMS: 8000,
-      maxPoolSize: 3,
+      serverSelectionTimeoutMS: 3500,
+      connectTimeoutMS: 3500,
+      socketTimeoutMS: 6000,
+      heartbeatFrequencyMS: 30000,
+      maxPoolSize: 1,
       minPoolSize: 0
     });
     globalForMongo.__mongoClientPromise = client.connect().catch((err) => {

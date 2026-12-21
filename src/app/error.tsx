@@ -1,9 +1,10 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import Link from 'next/link';
 
-const RETRY_KEY = 'janaki_route_retry_at';
+const RETRY_COUNT_KEY = 'janaki_route_retry_count';
+const RETRY_TIME_KEY = 'janaki_route_retry_at';
+const MAX_AUTO_RETRIES = 4;
 
 export default function AppError({
   error,
@@ -12,65 +13,75 @@ export default function AppError({
   error: Error & { digest?: string };
   reset: () => void;
 }) {
-  const [autoRecovering, setAutoRecovering] = useState(true);
+  const [exhausted, setExhausted] = useState(false);
 
   useEffect(() => {
-    console.error('Storefront route error:', error);
+    console.error('Route retry triggered:', error);
+
+    let count = 0;
     try {
-      const lastRetry = Number(sessionStorage.getItem(RETRY_KEY) || '0');
-      if (Date.now() - lastRetry > 10_000) {
-        sessionStorage.setItem(RETRY_KEY, String(Date.now()));
-        const timer = setTimeout(() => {
-          reset();
-          setAutoRecovering(false);
-        }, 250);
-        return () => clearTimeout(timer);
-      }
+      const lastTime = Number(sessionStorage.getItem(RETRY_TIME_KEY) || '0');
+      const prevCount = Number(sessionStorage.getItem(RETRY_COUNT_KEY) || '0');
+      count = Date.now() - lastTime < 25_000 ? prevCount : 0;
     } catch {
-      // Ignore sessionStorage restrictions
+      count = 0;
     }
-    setAutoRecovering(false);
+
+    if (count >= MAX_AUTO_RETRIES) {
+      setExhausted(true);
+      return;
+    }
+
+    const nextCount = count + 1;
+    try {
+      sessionStorage.setItem(RETRY_COUNT_KEY, String(nextCount));
+      sessionStorage.setItem(RETRY_TIME_KEY, String(Date.now()));
+    } catch {
+      // Ignore storage restrictions
+    }
+
+    const delayMs = nextCount === 1 ? 200 : Math.min(1800, nextCount * 450);
+    const timer = setTimeout(() => {
+      if (nextCount === 1) {
+        reset();
+      } else {
+        window.location.replace(window.location.href);
+      }
+    }, delayMs);
+
+    return () => clearTimeout(timer);
   }, [error, reset]);
 
-  if (autoRecovering) {
-    return (
-      <div className="max-w-[1260px] mx-auto px-4 sm:px-7 py-16 space-y-4 animate-pulse">
-        <div className="h-8 w-56 rounded-xl bg-sage/70" />
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+  return (
+    <div className="max-w-[1260px] mx-auto px-4 sm:px-7 py-10 space-y-6">
+      <div className="animate-pulse space-y-6">
+        <div className="h-9 w-64 rounded-xl bg-sage/70" />
+        <div className="h-4 w-80 max-w-full rounded-lg bg-sage/50" />
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 pt-2">
           {Array.from({ length: 4 }).map((_, i) => (
-            <div key={i} className="h-56 rounded-2xl bg-sage/50" />
+            <div key={i} className="h-60 rounded-2xl bg-sage/50 border border-ink/5" />
           ))}
         </div>
       </div>
-    );
-  }
 
-  return (
-    <div className="max-w-xl mx-auto px-4 py-20 text-center">
-      <p className="text-xs font-semibold uppercase tracking-widest text-botanical mb-2">
-        Janaki Ayurvedha Store
-      </p>
-      <h1 className="font-serif text-3xl font-bold text-ink mb-3">
-        Page took a moment to respond
-      </h1>
-      <p className="text-sm text-ink/70 mb-6 leading-relaxed">
-        There was a temporary network or loading interruption. Tap retry to load this page smoothly.
-      </p>
-      <div className="flex flex-wrap items-center justify-center gap-3">
-        <button
-          type="button"
-          onClick={() => window.location.reload()}
-          className="px-6 py-2.5 rounded-full bg-forest text-white text-sm font-semibold hover:bg-botanical transition-colors"
-        >
-          Retry Page
-        </button>
-        <Link
-          href="/"
-          className="px-6 py-2.5 rounded-full border border-forest/30 text-forest text-sm font-semibold hover:bg-sage transition-colors"
-        >
-          Go to Home
-        </Link>
-      </div>
+      {exhausted && (
+        <div className="text-center pt-4">
+          <button
+            type="button"
+            onClick={() => {
+              try {
+                sessionStorage.removeItem(RETRY_COUNT_KEY);
+              } catch {
+                // Ignore
+              }
+              window.location.replace(window.location.href);
+            }}
+            className="px-6 py-2.5 rounded-full bg-forest text-white text-sm font-semibold hover:bg-botanical transition-colors"
+          >
+            Tap to Refresh Page
+          </button>
+        </div>
+      )}
     </div>
   );
 }

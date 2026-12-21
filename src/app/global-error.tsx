@@ -2,7 +2,9 @@
 
 import React, { useEffect, useState } from 'react';
 
-const GLOBAL_RETRY_KEY = 'janaki_global_retry_at';
+const GLOBAL_COUNT_KEY = 'janaki_global_retry_count';
+const GLOBAL_TIME_KEY = 'janaki_global_retry_at';
+const MAX_AUTO_RETRIES = 4;
 
 export default function GlobalError({
   error,
@@ -11,50 +13,67 @@ export default function GlobalError({
   error: Error & { digest?: string };
   reset: () => void;
 }) {
-  const [reloading, setReloading] = useState(true);
+  const [exhausted, setExhausted] = useState(false);
 
   useEffect(() => {
-    console.error('Global route error:', error);
+    console.error('Global retry triggered:', error);
+
+    let count = 0;
     try {
-      const last = Number(sessionStorage.getItem(GLOBAL_RETRY_KEY) || '0');
-      if (Date.now() - last > 12_000) {
-        sessionStorage.setItem(GLOBAL_RETRY_KEY, String(Date.now()));
-        window.location.reload();
-        return;
-      }
+      const lastTime = Number(sessionStorage.getItem(GLOBAL_TIME_KEY) || '0');
+      const prevCount = Number(sessionStorage.getItem(GLOBAL_COUNT_KEY) || '0');
+      count = Date.now() - lastTime < 25_000 ? prevCount : 0;
     } catch {
-      // Ignore storage errors
+      count = 0;
     }
-    setReloading(false);
-  }, [error]);
+
+    if (count >= MAX_AUTO_RETRIES) {
+      setExhausted(true);
+      return;
+    }
+
+    const nextCount = count + 1;
+    try {
+      sessionStorage.setItem(GLOBAL_COUNT_KEY, String(nextCount));
+      sessionStorage.setItem(GLOBAL_TIME_KEY, String(Date.now()));
+    } catch {
+      // Ignore storage restrictions
+    }
+
+    const delayMs = nextCount === 1 ? 200 : Math.min(1800, nextCount * 450);
+    const timer = setTimeout(() => {
+      if (nextCount === 1) {
+        reset();
+      } else {
+        window.location.replace(window.location.href);
+      }
+    }, delayMs);
+
+    return () => clearTimeout(timer);
+  }, [error, reset]);
 
   return (
     <html lang="en">
-      <body className="min-h-screen flex items-center justify-center bg-[#F8F7F0] text-[#1C281D] px-4">
+      <body className="min-h-screen flex items-center justify-center bg-[#F8F7F0] text-[#1C281D] px-4 font-sans">
         <div className="max-w-md text-center space-y-4">
-          <h1 className="text-2xl font-bold">Janaki Ayurvedha Store</h1>
-          <p className="text-sm text-[#1C281D]/70">
-            {reloading
-              ? 'Reconnecting cleanly...'
-              : 'The page encountered a temporary network glitch. Please tap Reload to continue.'}
-          </p>
-          {!reloading && (
-            <div className="flex justify-center gap-3">
-              <button
-                type="button"
-                onClick={() => reset()}
-                className="px-5 py-2.5 rounded-full bg-[#123F20] text-white text-sm font-semibold"
-              >
-                Try Again
-              </button>
-              <button
-                type="button"
-                onClick={() => window.location.reload()}
-                className="px-5 py-2.5 rounded-full border border-[#123F20]/30 text-[#123F20] text-sm font-semibold"
-              >
-                Reload
-              </button>
-            </div>
+          <div className="w-10 h-10 mx-auto rounded-full border-2 border-[#123F20]/20 border-t-[#123F20] animate-spin" />
+          <p className="text-base font-semibold text-[#123F20]">Janaki Ayurvedha Store</p>
+          <p className="text-xs text-[#1C281D]/65">Loading storefront...</p>
+          {exhausted && (
+            <button
+              type="button"
+              onClick={() => {
+                try {
+                  sessionStorage.removeItem(GLOBAL_COUNT_KEY);
+                } catch {
+                  // Ignore
+                }
+                window.location.replace(window.location.href);
+              }}
+              className="px-6 py-2.5 rounded-full bg-[#123F20] text-white text-sm font-semibold"
+            >
+              Tap to Refresh
+            </button>
           )}
         </div>
       </body>
