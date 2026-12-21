@@ -4,6 +4,7 @@ import { AccountModal } from '@/components/AccountModal';
 import { CartDrawer } from '@/components/CartDrawer';
 import { Footer } from '@/components/Footer';
 import { Header } from '@/components/Header';
+import { InitialPreloader } from '@/components/InitialPreloader';
 import { SearchModal } from '@/components/SearchModal';
 import { ToastContainer } from '@/components/ToastContainer';
 import { WhatsAppFloat } from '@/components/WhatsAppFloat';
@@ -52,6 +53,7 @@ export default async function RootLayout({
   return (
     <html lang="en" className={`${inter.variable} ${lora.variable}`}>
       <body className="min-h-screen flex flex-col bg-cream text-ink font-sans antialiased">
+        <InitialPreloader />
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(orgJsonLd) }}
