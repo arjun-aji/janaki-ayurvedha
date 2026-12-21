@@ -60,7 +60,7 @@ export default async function RootLayout({
         />
         <StoreProvider>
           <Header />
-          <main className="flex-1">{children}</main>
+          <main className="flex-1 min-w-0 w-full overflow-x-clip">{children}</main>
           <Footer brands={brands} settings={safeSettings} />
           <CartDrawer />
           <SearchModal />

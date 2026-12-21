@@ -212,8 +212,8 @@ export const HomeClient: React.FC<HomeClientProps> = ({
       </section>
 
       {/* 2. Shop by Brand */}
-      <section className="py-8 sm:py-10 bg-cream" id="brands">
-        <div className="max-w-[1260px] mx-auto px-4 sm:px-7">
+      <section className="py-8 sm:py-10 bg-cream overflow-x-clip" id="brands">
+        <div className="max-w-[1260px] mx-auto px-4 sm:px-7 min-w-0">
           <div className="flex items-center justify-between gap-4 mb-5">
             <div className="flex items-center gap-2.5 flex-1 min-w-0">
               <Leaf className="w-5 h-5 text-botanical shrink-0" strokeWidth={1.75} />
@@ -261,7 +261,7 @@ export const HomeClient: React.FC<HomeClientProps> = ({
             onTouchEnd={() => setBrandsPaused(false)}
             onFocus={() => setBrandsPaused(true)}
             onBlur={() => setBrandsPaused(false)}
-            className="flex overflow-x-auto no-scrollbar gap-3 pb-1"
+            className="flex overflow-x-auto overscroll-x-contain no-scrollbar gap-3 pb-1 w-full min-w-0"
             aria-label="Partner Ayurvedic brands carousel"
           >
             {scrollableBrands.map((brand, idx) => (
@@ -278,16 +278,16 @@ export const HomeClient: React.FC<HomeClientProps> = ({
       </section>
 
       {/* 3. Bestsellers + The Ayurveda Way */}
-      <section className="pb-12 pt-2 bg-cream" id="bestsellers">
-        <div className="max-w-[1260px] mx-auto px-4 sm:px-7">
+      <section className="pb-12 pt-2 bg-cream overflow-x-clip" id="bestsellers">
+        <div className="max-w-[1260px] mx-auto px-4 sm:px-7 min-w-0">
           <SectionHeading
             title="Bestsellers"
             actionLabel="View All Products"
             actionTo="/shop"
           />
 
-          <div className="grid grid-cols-1 lg:grid-cols-5 gap-4 sm:gap-5 items-stretch">
-            <div className="lg:col-span-4 flex overflow-x-auto no-scrollbar snap-x snap-mandatory gap-3.5 sm:grid sm:grid-cols-2 md:grid-cols-4 sm:overflow-visible">
+          <div className="grid grid-cols-1 lg:grid-cols-5 gap-4 sm:gap-5 items-stretch min-w-0">
+            <div className="lg:col-span-4 min-w-0 flex overflow-x-auto overscroll-x-contain no-scrollbar snap-x snap-mandatory gap-3.5 sm:grid sm:grid-cols-2 md:grid-cols-4 sm:overflow-visible">
               {bestsellers.map((product) => (
                 <ProductCard key={product.id} product={product} compactMobile />
               ))}
