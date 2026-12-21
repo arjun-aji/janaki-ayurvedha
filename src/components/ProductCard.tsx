@@ -57,7 +57,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, compactMobile
             <Heart className="w-3.5 h-3.5" fill={wishlisted ? 'currentColor' : 'none'} />
           </button>
 
-          <Link href={`/product/${product.slug}`} className="block w-full h-full">
+          <Link href={`/product/${product.slug}`} prefetch={false} className="block w-full h-full">
             <img
               src={product.image}
               alt={`${product.name} — ${product.brandName}`}
@@ -67,7 +67,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, compactMobile
           </Link>
         </div>
 
-        <Link href={`/product/${product.slug}`} className="block mb-3">
+        <Link href={`/product/${product.slug}`} prefetch={false} className="block mb-3">
           <p className="text-[11px] font-medium text-botanical/85 mb-0.5">{product.brandName}</p>
           <h3 className="font-sans text-[14.5px] font-bold text-ink leading-snug group-hover:text-forest transition-colors">
             {product.name}
@@ -79,11 +79,11 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, compactMobile
       <div className="flex items-center justify-between gap-2 pt-1">
         <div className="flex items-baseline gap-1.5">
           <span className="text-[16.5px] font-bold text-ink tracking-tight">
-            ₹{product.price.toLocaleString('en-IN')}
+            ₹{(product.price ?? 0).toLocaleString('en-IN')}
           </span>
           {hasDiscount && (
             <span className="text-[11.5px] text-ink/45 line-through">
-              ₹{product.regularPrice.toLocaleString('en-IN')}
+              ₹{(product.regularPrice ?? 0).toLocaleString('en-IN')}
             </span>
           )}
         </div>

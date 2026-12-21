@@ -41,8 +41,14 @@ export const ProductDetailClient: React.FC<ProductDetailClientProps> = ({
   const router = useRouter();
   const { addToCart, toggleWishlist, isWishlisted } = useStore();
 
+  const variants = Array.isArray(product.variants) ? product.variants : [];
+  const gallery =
+    Array.isArray(product.gallery) && product.gallery.length > 0
+      ? product.gallery
+      : [product.image];
+
   const defaultVar =
-    product.variants.find((v) => v.price === product.price) ?? product.variants[0];
+    variants.find((v) => v.price === product.price) ?? variants[0];
 
   const [selectedImage, setSelectedImage] = useState(0);
   const [selectedVariantId, setSelectedVariantId] = useState(defaultVar?.id ?? '');
@@ -51,10 +57,10 @@ export const ProductDetailClient: React.FC<ProductDetailClientProps> = ({
   const [blogSummaryOpen, setBlogSummaryOpen] = useState(false);
 
   const activeVariant =
-    product.variants.find((v) => v.id === selectedVariantId) ?? product.variants[0];
+    variants.find((v) => v.id === selectedVariantId) ?? variants[0];
 
-  const activeSalePrice = activeVariant?.price ?? product.price;
-  const activeRegularPrice = activeVariant?.regularPrice ?? product.regularPrice;
+  const activeSalePrice = Number(activeVariant?.price ?? product.price ?? 0) || 0;
+  const activeRegularPrice = Number(activeVariant?.regularPrice ?? product.regularPrice ?? activeSalePrice) || activeSalePrice;
   const hasDiscount = activeRegularPrice > activeSalePrice;
   const discountPercent = hasDiscount
     ? Math.round(((activeRegularPrice - activeSalePrice) / activeRegularPrice) * 100)
@@ -225,15 +231,15 @@ export const ProductDetailClient: React.FC<ProductDetailClientProps> = ({
         <div className="lg:col-span-5 space-y-3">
           <div className="aspect-square rounded-2xl bg-white border border-ink/10 overflow-hidden">
             <img
-              src={product.gallery[selectedImage] || product.image}
+              src={gallery[selectedImage] || product.image}
               alt={`${product.name} — ${product.brandName}`}
               className="w-full h-full object-cover"
             />
           </div>
 
-          {product.gallery.length > 1 && (
+          {gallery.length > 1 && (
             <div className="flex gap-3 overflow-x-auto pb-1">
-              {product.gallery.map((imgUrl, idx) => (
+              {gallery.map((imgUrl, idx) => (
                 <button
                   key={`${imgUrl}-${idx}`}
                   type="button"
@@ -312,13 +318,13 @@ export const ProductDetailClient: React.FC<ProductDetailClientProps> = ({
           </div>
 
           {/* Variants */}
-          {product.variants.length > 0 && (
+          {variants.length > 0 && (
             <div>
               <p className="text-xs font-semibold uppercase tracking-wider text-ink/60 mb-2">
                 Select Pack Size / Variant
               </p>
               <div className="flex flex-wrap gap-2.5">
-                {product.variants.map((variant) => (
+                {variants.map((variant) => (
                   <button
                     key={variant.id}
                     type="button"

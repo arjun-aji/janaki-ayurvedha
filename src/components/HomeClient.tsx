@@ -36,7 +36,19 @@ export const HomeClient: React.FC<HomeClientProps> = ({
   const [newsletterEmail, setNewsletterEmail] = useState('');
   const { showToast } = useStore();
 
-  const slides = settings.heroSlides;
+  const slides =
+    Array.isArray(settings.heroSlides) && settings.heroSlides.length > 0
+      ? settings.heroSlides
+      : [
+          {
+            eyebrow: 'AUTHENTIC AYURVEDHA',
+            title: 'Timeless Healing for Modern Living',
+            description:
+              'Pure, traditional and effective Ayurvedic formulations for a healthier, balanced life.',
+            ctaLabel: 'Shop Now',
+            ctaTo: '/shop'
+          }
+        ];
   const currentSlide = slides[slideIndex] || slides[0];
   const displayedBrands = showAllBrands ? brands : brands.slice(0, 7);
 

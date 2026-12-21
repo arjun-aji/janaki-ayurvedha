@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import React, { Suspense } from 'react';
 import { ShopClient } from '@/components/ShopClient';
-import { getAllBrands } from '@/lib/cmsStore';
+import { getAllBrands, getAllProductSummaries } from '@/lib/cmsStore';
 
 export const dynamic = 'force-dynamic';
 
@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 };
 
 export default async function ShopPage() {
-  const brands = await getAllBrands();
+  const [brands, products] = await Promise.all([getAllBrands(), getAllProductSummaries()]);
   return (
     <Suspense
       fallback={
@@ -21,7 +21,7 @@ export default async function ShopPage() {
         </div>
       }
     >
-      <ShopClient brands={brands} />
+      <ShopClient brands={brands} initialProducts={products} />
     </Suspense>
   );
 }

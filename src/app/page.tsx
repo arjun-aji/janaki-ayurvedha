@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { HomeClient } from '@/components/HomeClient';
-import { getAllBrands, getAllProducts, getSiteSettings } from '@/lib/cmsStore';
+import { getAllBrands, getAllProductSummaries, getSiteSettings } from '@/lib/cmsStore';
 import { buildCanonicalUrl } from '@/lib/seo';
 
 export const dynamic = 'force-dynamic';
@@ -16,7 +16,7 @@ export const metadata: Metadata = {
 
 export default async function HomePage() {
   const [products, brands, settings] = await Promise.all([
-    getAllProducts(false),
+    getAllProductSummaries(),
     getAllBrands(false),
     getSiteSettings()
   ]);

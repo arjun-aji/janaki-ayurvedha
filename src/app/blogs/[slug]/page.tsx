@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { AlertCircle, ArrowRight, Calendar, ChevronRight, User } from 'lucide-react';
 import { ProductCard } from '@/components/ProductCard';
-import { getAllBlogs, getAllProducts, getBlogBySlug } from '@/lib/cmsStore';
+import { getAllBlogs, getAllProductSummaries, getBlogBySlug } from '@/lib/cmsStore';
 import {
   buildArticleJsonLd,
   buildBreadcrumbJsonLd,
@@ -59,7 +59,7 @@ export default async function BlogDetailPage({ params }: BlogDetailProps) {
 
   const [allBlogs, allProducts] = await Promise.all([
     getAllBlogs(false),
-    getAllProducts(false)
+    getAllProductSummaries()
   ]);
 
   const relatedProducts = allProducts.filter(

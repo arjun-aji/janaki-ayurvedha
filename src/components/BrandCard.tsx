@@ -11,6 +11,7 @@ export const BrandCard: React.FC<BrandCardProps> = ({ brand }) => {
   return (
     <Link
       href={`/shop?brand=${brand.id}`}
+      prefetch={false}
       className="group bg-sage/90 hover:bg-sage border border-botanical/10 hover:border-botanical/35 rounded-xl px-3.5 py-4 flex flex-col items-center justify-center text-center min-h-[86px] transition-all duration-200 hover:-translate-y-0.5"
       aria-label={`Browse products from ${brand.name}`}
     >

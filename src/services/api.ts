@@ -7,34 +7,39 @@ export interface ProductQueryParams {
   sortBy?: 'popularity' | 'price-asc' | 'price-desc';
 }
 
-export async function fetchBrands(): Promise<Brand[]> {
+const CLIENT_CACHE_TTL_MS = 60_000;
+
+let cachedProducts: { data: Product[]; expiresAt: number } | null = null;
+let inflightProducts: Promise<Product[]> | null = null;
+
+async function getClientProductSummaries(): Promise<Product[]> {
   if (typeof window === 'undefined') return [];
-  try {
-    const res = await fetch('/api/brands', { cache: 'no-store' });
-    if (!res.ok) return [];
-    const data = (await res.json()) as { brands?: Brand[] };
-    return Array.isArray(data.brands) ? data.brands : [];
-  } catch {
-    return [];
+  if (cachedProducts && Date.now() < cachedProducts.expiresAt) {
+    return cachedProducts.data;
   }
+  if (inflightProducts) return inflightProducts;
+
+  inflightProducts = fetch('/api/products?view=summary')
+    .then(async (res) => {
+      if (!res.ok) return [];
+      const data = (await res.json()) as { products?: Product[] };
+      const list = Array.isArray(data.products) ? data.products : [];
+      cachedProducts = { data: list, expiresAt: Date.now() + CLIENT_CACHE_TTL_MS };
+      return list;
+    })
+    .catch(() => [])
+    .finally(() => {
+      inflightProducts = null;
+    });
+
+  return inflightProducts;
 }
 
-export async function fetchProducts(params: ProductQueryParams = {}): Promise<Product[]> {
-  let result: Product[] = [];
-
-  if (typeof window !== 'undefined') {
-    try {
-      const res = await fetch('/api/products', { cache: 'no-store' });
-      if (res.ok) {
-        const data = (await res.json()) as { products?: Product[] };
-        if (Array.isArray(data.products)) {
-          result = data.products;
-        }
-      }
-    } catch {
-      return [];
-    }
-  }
+export function filterAndSortProducts(
+  source: Product[],
+  params: ProductQueryParams = {}
+): Product[] {
+  let result = source;
 
   if (params.brandId && params.brandId !== 'all') {
     result = result.filter((p) => p.brandId === params.brandId);
@@ -44,26 +49,44 @@ export async function fetchProducts(params: ProductQueryParams = {}): Promise<Pr
     const q = params.search.trim().toLowerCase();
     result = result.filter(
       (p) =>
-        p.name.toLowerCase().includes(q) ||
-        p.shortDescription.toLowerCase().includes(q) ||
-        p.brandName.toLowerCase().includes(q) ||
-        p.category.toLowerCase().includes(q)
+        (p.name || '').toLowerCase().includes(q) ||
+        (p.shortDescription || '').toLowerCase().includes(q) ||
+        (p.brandName || '').toLowerCase().includes(q) ||
+        (p.category || '').toLowerCase().includes(q)
     );
   }
 
   if (typeof params.maxPrice === 'number') {
-    result = result.filter((p) => p.price <= params.maxPrice!);
+    result = result.filter((p) => (p.price ?? 0) <= params.maxPrice!);
   }
 
+  const sorted = [...result];
   if (params.sortBy === 'price-asc') {
-    result.sort((a, b) => a.price - b.price);
+    sorted.sort((a, b) => (a.price ?? 0) - (b.price ?? 0));
   } else if (params.sortBy === 'price-desc') {
-    result.sort((a, b) => b.price - a.price);
+    sorted.sort((a, b) => (b.price ?? 0) - (a.price ?? 0));
   } else {
-    result.sort((a, b) => b.popularity - a.popularity);
+    sorted.sort((a, b) => (b.popularity ?? 0) - (a.popularity ?? 0));
   }
 
-  return result;
+  return sorted;
+}
+
+export async function fetchBrands(): Promise<Brand[]> {
+  if (typeof window === 'undefined') return [];
+  try {
+    const res = await fetch('/api/brands');
+    if (!res.ok) return [];
+    const data = (await res.json()) as { brands?: Brand[] };
+    return Array.isArray(data.brands) ? data.brands : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function fetchProducts(params: ProductQueryParams = {}): Promise<Product[]> {
+  const list = await getClientProductSummaries();
+  return filterAndSortProducts(list, params);
 }
 
 export async function fetchBlogs(category?: string, search?: string): Promise<BlogArticle[]> {
@@ -71,7 +94,7 @@ export async function fetchBlogs(category?: string, search?: string): Promise<Bl
 
   if (typeof window !== 'undefined') {
     try {
-      const res = await fetch('/api/blogs', { cache: 'no-store' });
+      const res = await fetch('/api/blogs');
       if (res.ok) {
         const data = (await res.json()) as { blogs?: BlogArticle[] };
         if (Array.isArray(data.blogs)) {
@@ -91,9 +114,9 @@ export async function fetchBlogs(category?: string, search?: string): Promise<Bl
     const q = search.trim().toLowerCase();
     result = result.filter(
       (b) =>
-        b.title.toLowerCase().includes(q) ||
-        b.shortIntro.toLowerCase().includes(q) ||
-        b.keywords.some((kw) => kw.toLowerCase().includes(q))
+        (b.title || '').toLowerCase().includes(q) ||
+        (b.shortIntro || '').toLowerCase().includes(q) ||
+        (b.keywords || []).some((kw) => kw.toLowerCase().includes(q))
     );
   }
 

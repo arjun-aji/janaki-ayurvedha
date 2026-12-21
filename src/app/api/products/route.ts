@@ -1,11 +1,16 @@
 import { NextResponse } from 'next/server';
 import { isAdminAuthenticated } from '@/lib/adminAuth';
-import { createProduct, getAllProducts } from '@/lib/cmsStore';
+import { createProduct, getAllProducts, getAllProductSummaries } from '@/lib/cmsStore';
 import { Product } from '@/types/store';
+
+const PUBLIC_CACHE_HEADERS = {
+  'Cache-Control': 'public, s-maxage=30, stale-while-revalidate=120'
+};
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const includeAll = searchParams.get('includeAll') === 'true';
+  const view = searchParams.get('view');
 
   if (includeAll) {
     const isAdmin = await isAdminAuthenticated();
@@ -13,11 +18,15 @@ export async function GET(request: Request) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
     const products = await getAllProducts(true);
-    return NextResponse.json({ products });
+    return NextResponse.json(
+      { products },
+      { headers: { 'Cache-Control': 'no-store' } }
+    );
   }
 
-  const products = await getAllProducts(false);
-  return NextResponse.json({ products });
+  const products =
+    view === 'summary' ? await getAllProductSummaries() : await getAllProducts(false);
+  return NextResponse.json({ products }, { headers: PUBLIC_CACHE_HEADERS });
 }
 
 export async function POST(request: Request) {

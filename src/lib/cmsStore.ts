@@ -1,5 +1,6 @@
 import { promises as fs } from 'fs';
 import path from 'path';
+import { cache } from 'react';
 import { Db } from 'mongodb';
 import { BLOGS } from '@/data/blogs';
 import { BRANDS } from '@/data/brands';
@@ -11,7 +12,7 @@ import {
 } from '@/data/content';
 import { POLICIES } from '@/data/policies';
 import { PRODUCTS } from '@/data/products';
-import { getMongoDb, isMongoConfigured } from '@/lib/mongodb';
+import { getMongoDb, isMongoConfigured, resetMongoClient } from '@/lib/mongodb';
 import { MONGODB_COLLECTIONS } from '@/models/mongodb-schemas';
 import {
   BlogArticle,
@@ -32,9 +33,168 @@ interface CmsDatabase {
 
 const DATA_DIR = path.join(process.cwd(), '.data');
 const DB_FILE = path.join(DATA_DIR, 'cms-store.json');
+const FALLBACK_IMAGE =
+  'https://pub-a948265a0c83439785a702f698d4b25b.r2.dev/site/product-chyawanprash.jpg';
+const CACHE_TTL_MS = 30_000;
+
+interface CacheEntry<T> {
+  value: T;
+  expiresAt: number;
+}
+
+const isolateCache = new Map<string, CacheEntry<unknown>>();
+const inflightReads = new Map<string, Promise<unknown>>();
 
 let memoryStore: CmsDatabase | null = null;
 let mongoSeededPromise: Promise<void> | null = null;
+
+function getCachedValue<T>(key: string): T | null {
+  const entry = isolateCache.get(key);
+  if (!entry) return null;
+  if (Date.now() > entry.expiresAt) {
+    isolateCache.delete(key);
+    return null;
+  }
+  return entry.value as T;
+}
+
+function setCachedValue<T>(key: string, value: T, ttlMs = CACHE_TTL_MS): T {
+  isolateCache.set(key, { value, expiresAt: Date.now() + ttlMs });
+  return value;
+}
+
+function invalidateCache(prefix?: string): void {
+  if (!prefix) {
+    isolateCache.clear();
+    return;
+  }
+  for (const key of isolateCache.keys()) {
+    if (key.startsWith(prefix)) {
+      isolateCache.delete(key);
+    }
+  }
+}
+
+async function cachedRead<T>(key: string, loader: () => Promise<T>): Promise<T> {
+  const hit = getCachedValue<T>(key);
+  if (hit !== null) return hit;
+
+  const existingInflight = inflightReads.get(key);
+  if (existingInflight) return existingInflight as Promise<T>;
+
+  const promise = loader()
+    .then((result) => setCachedValue(key, result))
+    .finally(() => {
+      inflightReads.delete(key);
+    });
+
+  inflightReads.set(key, promise);
+  return promise;
+}
+
+function normalizeBrand(raw: Partial<Brand>, idx = 0): Brand {
+  return {
+    id: raw.id || raw.slug || `brand-${idx}`,
+    slug: raw.slug || raw.id || `brand-${idx}`,
+    name: raw.name || 'Ayurvedic Brand',
+    subtitle: raw.subtitle,
+    established: raw.established,
+    origin: raw.origin || 'Kerala, India',
+    description: raw.description || '',
+    logoUrl: raw.logoUrl,
+    order: typeof raw.order === 'number' ? raw.order : idx + 1,
+    active: raw.active !== false
+  };
+}
+
+function normalizeProduct(raw: Partial<Product>): Product {
+  const regularPrice = Number(raw.regularPrice ?? raw.price ?? 0) || 0;
+  const salePrice =
+    raw.salePrice !== undefined && raw.salePrice !== null && Number(raw.salePrice) > 0
+      ? Number(raw.salePrice)
+      : undefined;
+  const price =
+    typeof raw.price === 'number' && !Number.isNaN(raw.price)
+      ? raw.price
+      : salePrice ?? regularPrice;
+  const image = raw.image?.trim() || FALLBACK_IMAGE;
+  const gallery =
+    Array.isArray(raw.gallery) && raw.gallery.length > 0 ? raw.gallery : [image];
+  const variants =
+    Array.isArray(raw.variants) && raw.variants.length > 0
+      ? raw.variants
+      : [
+          {
+            id: `${raw.id || 'prod'}-std`,
+            label: raw.weightQuantity || 'Standard Pack',
+            price,
+            regularPrice
+          }
+        ];
+
+  return {
+    ...raw,
+    id: raw.id || `prod-${Date.now()}`,
+    slug: raw.slug || raw.id || 'product',
+    name: raw.name || 'Ayurvedic Formulation',
+    shortDescription: raw.shortDescription || '',
+    brandId: raw.brandId || 'janaki',
+    brandName: raw.brandName || 'Janaki Ayurvedha',
+    category: raw.category || 'Ayurvedic Wellness',
+    regularPrice,
+    salePrice,
+    price,
+    stockStatus: raw.stockStatus || 'in_stock',
+    status: raw.status || 'active',
+    popularity: typeof raw.popularity === 'number' ? raw.popularity : 80,
+    image,
+    gallery,
+    variants
+  };
+}
+
+function normalizeBlog(raw: Partial<BlogArticle>): BlogArticle {
+  return {
+    ...raw,
+    id: raw.id || `blog-${Date.now()}`,
+    slug: raw.slug || raw.id || 'article',
+    title: raw.title || 'Ayurveda Knowledge Article',
+    category: raw.category || 'Ayurveda Knowledge',
+    featuredImage:
+      raw.featuredImage ||
+      'https://pub-a948265a0c83439785a702f698d4b25b.r2.dev/site/ayurveda-way.jpg',
+    shortIntro: raw.shortIntro || '',
+    content: raw.content || '',
+    keywords: Array.isArray(raw.keywords) ? raw.keywords : [],
+    metaTitle: raw.metaTitle || raw.title || '',
+    metaDescription: raw.metaDescription || raw.shortIntro || '',
+    authorName: raw.authorName || 'Janaki Ayurvedha Editorial Desk',
+    publishedDate: raw.publishedDate || '',
+    status: raw.status === 'published' ? 'published' : 'draft',
+    relatedProductIds: Array.isArray(raw.relatedProductIds) ? raw.relatedProductIds : [],
+    createdAt: raw.createdAt || '',
+    updatedAt: raw.updatedAt || ''
+  };
+}
+
+function normalizeSiteSettings(raw: Partial<SiteSettings>): SiteSettings {
+  const defaults = createDefaultSiteSettings();
+  return {
+    ...defaults,
+    ...raw,
+    id: 'default',
+    heroSlides:
+      Array.isArray(raw.heroSlides) && raw.heroSlides.length > 0
+        ? raw.heroSlides
+        : defaults.heroSlides,
+    whyChooseUs: Array.isArray(raw.whyChooseUs) ? raw.whyChooseUs : defaults.whyChooseUs,
+    testimonials: Array.isArray(raw.testimonials) ? raw.testimonials : defaults.testimonials,
+    faqs: Array.isArray(raw.faqs) ? raw.faqs : defaults.faqs,
+    licencePlaceholders: Array.isArray(raw.licencePlaceholders)
+      ? raw.licencePlaceholders
+      : defaults.licencePlaceholders
+  };
+}
 
 function createDefaultSiteSettings(): SiteSettings {
   return {
@@ -190,12 +350,34 @@ async function ensureMongoSeeded(db: Db): Promise<void> {
 async function getReadyMongoDb(): Promise<Db | null> {
   if (!isMongoConfigured()) return null;
   try {
-    const db = await getMongoDb();
-    if (!db) return null;
-    await ensureMongoSeeded(db);
-    return db;
+    return await getMongoDb();
   } catch {
-    return null;
+    resetMongoClient();
+    try {
+      return await getMongoDb();
+    } catch {
+      return null;
+    }
+  }
+}
+
+async function withMongoDb<T>(operation: (db: Db) => Promise<T>, fallback: () => Promise<T>): Promise<T> {
+  const db = await getReadyMongoDb();
+  if (!db) return fallback();
+
+  try {
+    return await operation(db);
+  } catch {
+    resetMongoClient();
+    try {
+      const retryDb = await getMongoDb();
+      if (retryDb) {
+        return await operation(retryDb);
+      }
+    } catch {
+      // Fall back to local/seed data cleanly
+    }
+    return fallback();
   }
 }
 
@@ -248,22 +430,42 @@ export function slugify(input: string): string {
 
 // ---------- Brands ----------
 
-export async function getAllBrands(includeInactive = false): Promise<Brand[]> {
-  const mongoDb = await getReadyMongoDb();
-  if (mongoDb) {
-    const filter = includeInactive ? {} : { active: { $ne: false } };
-    const docs = await mongoDb
-      .collection(MONGODB_COLLECTIONS.BRANDS)
-      .find(filter)
-      .sort({ order: 1, name: 1 })
-      .toArray();
-    return docs.map((d) => stripMongoId(d) as unknown as Brand);
-  }
-
-  const db = await readLocalDb();
-  const list = includeInactive ? db.brands : db.brands.filter((b) => b.active !== false);
-  return [...list].sort((a, b) => (a.order ?? 999) - (b.order ?? 999));
+async function loadBrandsUncached(includeInactive: boolean): Promise<Brand[]> {
+  return withMongoDb(
+    async (mongoDb) => {
+      const filter = includeInactive ? {} : { active: { $ne: false } };
+      let docs = await mongoDb
+        .collection(MONGODB_COLLECTIONS.BRANDS)
+        .find(filter)
+        .sort({ order: 1, name: 1 })
+        .toArray();
+      if (docs.length === 0 && !includeInactive) {
+        const total = await mongoDb.collection(MONGODB_COLLECTIONS.BRANDS).estimatedDocumentCount();
+        if (total === 0) {
+          await ensureMongoSeeded(mongoDb);
+          docs = await mongoDb
+            .collection(MONGODB_COLLECTIONS.BRANDS)
+            .find(filter)
+            .sort({ order: 1, name: 1 })
+            .toArray();
+        }
+      }
+      return docs.map((d, i) => normalizeBrand(stripMongoId(d) as unknown as Partial<Brand>, i));
+    },
+    async () => {
+      const db = await readLocalDb();
+      const list = includeInactive ? db.brands : db.brands.filter((b) => b.active !== false);
+      return [...list]
+        .sort((a, b) => (a.order ?? 999) - (b.order ?? 999))
+        .map((b, i) => normalizeBrand(b, i));
+    }
+  );
 }
+
+export const getAllBrands = cache(async (includeInactive = false): Promise<Brand[]> => {
+  if (includeInactive) return loadBrandsUncached(true);
+  return cachedRead('brands:public', () => loadBrandsUncached(false));
+});
 
 export async function createBrand(input: Omit<Brand, 'id'>): Promise<Brand> {
   const mongoDb = await getReadyMongoDb();
@@ -283,6 +485,7 @@ export async function createBrand(input: Omit<Brand, 'id'>): Promise<Brand> {
       active: input.active ?? true
     };
     await col.insertOne({ ...created });
+    invalidateCache('brands:');
     return created;
   }
 
@@ -298,6 +501,7 @@ export async function createBrand(input: Omit<Brand, 'id'>): Promise<Brand> {
   };
   db.brands.push(created);
   await writeLocalDb(db);
+  invalidateCache('brands:');
   return created;
 }
 
@@ -322,6 +526,8 @@ export async function updateBrand(id: string, patch: Partial<Brand>): Promise<Br
         .collection(MONGODB_COLLECTIONS.PRODUCTS)
         .updateMany({ brandId: id }, { $set: { brandName: patch.name } });
     }
+    invalidateCache('brands:');
+    invalidateCache('products:');
     return updated;
   }
 
@@ -343,6 +549,8 @@ export async function updateBrand(id: string, patch: Partial<Brand>): Promise<Br
     );
   }
   await writeLocalDb(db);
+  invalidateCache('brands:');
+  invalidateCache('products:');
   return updated;
 }
 
@@ -359,6 +567,7 @@ export async function reorderBrands(orderedIds: string[]): Promise<Brand[]> {
     if (bulkOps.length > 0) {
       await col.bulkWrite(bulkOps);
     }
+    invalidateCache('brands:');
     return getAllBrands(true);
   }
 
@@ -371,6 +580,7 @@ export async function reorderBrands(orderedIds: string[]): Promise<Brand[]> {
     }))
     .sort((a, b) => (a.order ?? 999) - (b.order ?? 999));
   await writeLocalDb(db);
+  invalidateCache('brands:');
   return db.brands;
 }
 
@@ -378,6 +588,7 @@ export async function deleteBrand(id: string): Promise<boolean> {
   const mongoDb = await getReadyMongoDb();
   if (mongoDb) {
     const res = await mongoDb.collection(MONGODB_COLLECTIONS.BRANDS).deleteOne({ id });
+    invalidateCache('brands:');
     return res.deletedCount > 0;
   }
 
@@ -386,52 +597,155 @@ export async function deleteBrand(id: string): Promise<boolean> {
   if (next.length === db.brands.length) return false;
   db.brands = next;
   await writeLocalDb(db);
+  invalidateCache('brands:');
   return true;
 }
 
 // ---------- Products ----------
 
-export async function getAllProducts(includeNonActive = false): Promise<Product[]> {
-  const mongoDb = await getReadyMongoDb();
-  if (mongoDb) {
-    const filter = includeNonActive ? {} : { status: { $ne: 'draft' } };
-    const docs = await mongoDb
-      .collection(MONGODB_COLLECTIONS.PRODUCTS)
-      .find(filter)
-      .sort({ popularity: -1 })
-      .toArray();
-    return docs.map((d) => stripMongoId(d) as unknown as Product);
-  }
+const PRODUCT_SUMMARY_PROJECTION = {
+  _id: 0,
+  id: 1,
+  slug: 1,
+  name: 1,
+  shortDescription: 1,
+  brandId: 1,
+  brandName: 1,
+  category: 1,
+  regularPrice: 1,
+  salePrice: 1,
+  price: 1,
+  stockStatus: 1,
+  status: 1,
+  featured: 1,
+  bestseller: 1,
+  popularity: 1,
+  image: 1,
+  variants: 1,
+  enableEducationalArticle: 1,
+  associatedBlogId: 1
+};
 
-  const db = await readLocalDb();
-  if (includeNonActive) return db.products;
-  return db.products.filter((p) => p.status !== 'draft');
+async function loadProductsUncached(
+  includeNonActive: boolean,
+  summaryOnly = false
+): Promise<Product[]> {
+  return withMongoDb(
+    async (mongoDb) => {
+      const filter = includeNonActive ? {} : { status: { $ne: 'draft' } };
+      let cursor = mongoDb
+        .collection(MONGODB_COLLECTIONS.PRODUCTS)
+        .find(filter, summaryOnly ? { projection: PRODUCT_SUMMARY_PROJECTION } : undefined)
+        .sort({ popularity: -1 });
+      let docs = await cursor.toArray();
+      if (docs.length === 0 && !includeNonActive) {
+        const total = await mongoDb.collection(MONGODB_COLLECTIONS.PRODUCTS).estimatedDocumentCount();
+        if (total === 0) {
+          await ensureMongoSeeded(mongoDb);
+          cursor = mongoDb
+            .collection(MONGODB_COLLECTIONS.PRODUCTS)
+            .find(filter, summaryOnly ? { projection: PRODUCT_SUMMARY_PROJECTION } : undefined)
+            .sort({ popularity: -1 });
+          docs = await cursor.toArray();
+        }
+      }
+      return docs.map((d) => normalizeProduct(stripMongoId(d) as unknown as Partial<Product>));
+    },
+    async () => {
+      const db = await readLocalDb();
+      const filtered = includeNonActive
+        ? db.products
+        : db.products.filter((p) => p.status !== 'draft');
+      return filtered.map((p) =>
+        summaryOnly
+          ? normalizeProduct({
+              id: p.id,
+              slug: p.slug,
+              name: p.name,
+              shortDescription: p.shortDescription,
+              brandId: p.brandId,
+              brandName: p.brandName,
+              category: p.category,
+              regularPrice: p.regularPrice,
+              salePrice: p.salePrice,
+              price: p.price,
+              stockStatus: p.stockStatus,
+              status: p.status,
+              featured: p.featured,
+              bestseller: p.bestseller,
+              popularity: p.popularity,
+              image: p.image,
+              variants: p.variants,
+              enableEducationalArticle: p.enableEducationalArticle,
+              associatedBlogId: p.associatedBlogId
+            })
+          : normalizeProduct(p)
+      );
+    }
+  );
 }
 
-export async function getProductBySlug(
-  slug: string,
-  includeDraft = false
-): Promise<Product | undefined> {
-  const mongoDb = await getReadyMongoDb();
-  if (mongoDb) {
-    const filter = includeDraft ? { slug } : { slug, status: { $ne: 'draft' } };
-    const doc = await mongoDb.collection(MONGODB_COLLECTIONS.PRODUCTS).findOne(filter);
-    return doc ? (stripMongoId(doc) as unknown as Product) : undefined;
-  }
+export const getAllProducts = cache(async (includeNonActive = false): Promise<Product[]> => {
+  if (includeNonActive) return loadProductsUncached(true, false);
+  return cachedRead('products:public:full', () => loadProductsUncached(false, false));
+});
 
-  const db = await readLocalDb();
-  return db.products.find((p) => p.slug === slug && (includeDraft || p.status !== 'draft'));
-}
+export const getAllProductSummaries = cache(async (): Promise<Product[]> => {
+  return cachedRead('products:public:summary', () => loadProductsUncached(false, true));
+});
+
+export const getProductBySlug = cache(
+  async (slug: string, includeDraft = false): Promise<Product | undefined> => {
+    if (!includeDraft) {
+      return cachedRead(`products:slug:${slug}`, async () => {
+        return withMongoDb(
+          async (mongoDb) => {
+            const doc = await mongoDb
+              .collection(MONGODB_COLLECTIONS.PRODUCTS)
+              .findOne({ slug, status: { $ne: 'draft' } });
+            return doc
+              ? normalizeProduct(stripMongoId(doc) as unknown as Partial<Product>)
+              : undefined;
+          },
+          async () => {
+            const db = await readLocalDb();
+            const found = db.products.find((p) => p.slug === slug && p.status !== 'draft');
+            return found ? normalizeProduct(found) : undefined;
+          }
+        );
+      });
+    }
+
+    return withMongoDb(
+      async (mongoDb) => {
+        const doc = await mongoDb.collection(MONGODB_COLLECTIONS.PRODUCTS).findOne({ slug });
+        return doc
+          ? normalizeProduct(stripMongoId(doc) as unknown as Partial<Product>)
+          : undefined;
+      },
+      async () => {
+        const db = await readLocalDb();
+        const found = db.products.find((p) => p.slug === slug);
+        return found ? normalizeProduct(found) : undefined;
+      }
+    );
+  }
+);
 
 export async function getProductById(id: string): Promise<Product | undefined> {
-  const mongoDb = await getReadyMongoDb();
-  if (mongoDb) {
-    const doc = await mongoDb.collection(MONGODB_COLLECTIONS.PRODUCTS).findOne({ id });
-    return doc ? (stripMongoId(doc) as unknown as Product) : undefined;
-  }
-
-  const db = await readLocalDb();
-  return db.products.find((p) => p.id === id);
+  return withMongoDb(
+    async (mongoDb) => {
+      const doc = await mongoDb.collection(MONGODB_COLLECTIONS.PRODUCTS).findOne({ id });
+      return doc
+        ? normalizeProduct(stripMongoId(doc) as unknown as Partial<Product>)
+        : undefined;
+    },
+    async () => {
+      const db = await readLocalDb();
+      const found = db.products.find((p) => p.id === id);
+      return found ? normalizeProduct(found) : undefined;
+    }
+  );
 }
 
 export async function createProduct(input: Omit<Product, 'id'>): Promise<Product> {
@@ -466,6 +780,7 @@ export async function createProduct(input: Omit<Product, 'id'>): Promise<Product
       updatedAt: now
     };
     await col.insertOne({ ...created });
+    invalidateCache('products:');
     return created;
   }
 
@@ -496,6 +811,7 @@ export async function createProduct(input: Omit<Product, 'id'>): Promise<Product
 
   db.products.unshift(created);
   await writeLocalDb(db);
+  invalidateCache('products:');
   return created;
 }
 
@@ -522,6 +838,7 @@ export async function updateProduct(id: string, patch: Partial<Product>): Promis
       updatedAt: new Date().toISOString()
     };
     await col.replaceOne({ id }, updated);
+    invalidateCache('products:');
     return updated;
   }
 
@@ -547,6 +864,7 @@ export async function updateProduct(id: string, patch: Partial<Product>): Promis
 
   db.products[idx] = updated;
   await writeLocalDb(db);
+  invalidateCache('products:');
   return updated;
 }
 
@@ -554,6 +872,7 @@ export async function deleteProduct(id: string): Promise<boolean> {
   const mongoDb = await getReadyMongoDb();
   if (mongoDb) {
     const res = await mongoDb.collection(MONGODB_COLLECTIONS.PRODUCTS).deleteOne({ id });
+    invalidateCache('products:');
     return res.deletedCount > 0;
   }
 
@@ -562,55 +881,93 @@ export async function deleteProduct(id: string): Promise<boolean> {
   if (nextProducts.length === db.products.length) return false;
   db.products = nextProducts;
   await writeLocalDb(db);
+  invalidateCache('products:');
   return true;
 }
 
 // ---------- Blogs ----------
 
-export async function getAllBlogs(includeDrafts = false): Promise<BlogArticle[]> {
-  const mongoDb = await getReadyMongoDb();
-  if (mongoDb) {
-    const filter = includeDrafts ? {} : { status: 'published' };
-    const docs = await mongoDb
-      .collection(MONGODB_COLLECTIONS.BLOGS)
-      .find(filter)
-      .sort({ publishedDate: -1 })
-      .toArray();
-    return docs.map((d) => stripMongoId(d) as unknown as BlogArticle);
-  }
-
-  const db = await readLocalDb();
-  const list = includeDrafts ? db.blogs : db.blogs.filter((b) => b.status === 'published');
-  return [...list].sort(
-    (a, b) => new Date(b.publishedDate).getTime() - new Date(a.publishedDate).getTime()
+async function loadBlogsUncached(includeDrafts: boolean): Promise<BlogArticle[]> {
+  return withMongoDb(
+    async (mongoDb) => {
+      const filter = includeDrafts ? {} : { status: 'published' };
+      const docs = await mongoDb
+        .collection(MONGODB_COLLECTIONS.BLOGS)
+        .find(filter)
+        .sort({ publishedDate: -1 })
+        .toArray();
+      return docs.map((d) => normalizeBlog(stripMongoId(d) as unknown as Partial<BlogArticle>));
+    },
+    async () => {
+      const db = await readLocalDb();
+      const list = includeDrafts ? db.blogs : db.blogs.filter((b) => b.status === 'published');
+      return [...list]
+        .sort((a, b) => new Date(b.publishedDate).getTime() - new Date(a.publishedDate).getTime())
+        .map((b) => normalizeBlog(b));
+    }
   );
 }
 
-export async function getBlogBySlug(
-  slug: string,
-  includeDrafts = false
-): Promise<BlogArticle | undefined> {
-  const mongoDb = await getReadyMongoDb();
-  if (mongoDb) {
-    const filter = includeDrafts ? { slug } : { slug, status: 'published' };
-    const doc = await mongoDb.collection(MONGODB_COLLECTIONS.BLOGS).findOne(filter);
-    return doc ? (stripMongoId(doc) as unknown as BlogArticle) : undefined;
+export const getAllBlogs = cache(async (includeDrafts = false): Promise<BlogArticle[]> => {
+  if (includeDrafts) return loadBlogsUncached(true);
+  return cachedRead('blogs:public', () => loadBlogsUncached(false));
+});
+
+export const getBlogBySlug = cache(
+  async (slug: string, includeDrafts = false): Promise<BlogArticle | undefined> => {
+    if (!includeDrafts) {
+      return cachedRead(`blogs:slug:${slug}`, async () =>
+        withMongoDb(
+          async (mongoDb) => {
+            const doc = await mongoDb
+              .collection(MONGODB_COLLECTIONS.BLOGS)
+              .findOne({ slug, status: 'published' });
+            return doc
+              ? normalizeBlog(stripMongoId(doc) as unknown as Partial<BlogArticle>)
+              : undefined;
+          },
+          async () => {
+            const db = await readLocalDb();
+            const found = db.blogs.find((b) => b.slug === slug && b.status === 'published');
+            return found ? normalizeBlog(found) : undefined;
+          }
+        )
+      );
+    }
+
+    return withMongoDb(
+      async (mongoDb) => {
+        const doc = await mongoDb.collection(MONGODB_COLLECTIONS.BLOGS).findOne({ slug });
+        return doc
+          ? normalizeBlog(stripMongoId(doc) as unknown as Partial<BlogArticle>)
+          : undefined;
+      },
+      async () => {
+        const db = await readLocalDb();
+        const found = db.blogs.find((b) => b.slug === slug);
+        return found ? normalizeBlog(found) : undefined;
+      }
+    );
   }
+);
 
-  const db = await readLocalDb();
-  return db.blogs.find((b) => b.slug === slug && (includeDrafts || b.status === 'published'));
-}
-
-export async function getBlogById(id: string): Promise<BlogArticle | undefined> {
-  const mongoDb = await getReadyMongoDb();
-  if (mongoDb) {
-    const doc = await mongoDb.collection(MONGODB_COLLECTIONS.BLOGS).findOne({ id });
-    return doc ? (stripMongoId(doc) as unknown as BlogArticle) : undefined;
-  }
-
-  const db = await readLocalDb();
-  return db.blogs.find((b) => b.id === id);
-}
+export const getBlogById = cache(async (id: string): Promise<BlogArticle | undefined> => {
+  return cachedRead(`blogs:id:${id}`, async () =>
+    withMongoDb(
+      async (mongoDb) => {
+        const doc = await mongoDb.collection(MONGODB_COLLECTIONS.BLOGS).findOne({ id });
+        return doc
+          ? normalizeBlog(stripMongoId(doc) as unknown as Partial<BlogArticle>)
+          : undefined;
+      },
+      async () => {
+        const db = await readLocalDb();
+        const found = db.blogs.find((b) => b.id === id);
+        return found ? normalizeBlog(found) : undefined;
+      }
+    )
+  );
+});
 
 export async function createBlog(
   input: Omit<BlogArticle, 'id' | 'createdAt' | 'updatedAt'>
@@ -632,6 +989,7 @@ export async function createBlog(
       updatedAt: now
     };
     await col.insertOne({ ...created });
+    invalidateCache('blogs:');
     return created;
   }
 
@@ -650,6 +1008,7 @@ export async function createBlog(
 
   db.blogs.unshift(created);
   await writeLocalDb(db);
+  invalidateCache('blogs:');
   return created;
 }
 
@@ -672,6 +1031,7 @@ export async function updateBlog(
       updatedAt: new Date().toISOString()
     };
     await col.replaceOne({ id }, updated);
+    invalidateCache('blogs:');
     return updated;
   }
 
@@ -690,6 +1050,7 @@ export async function updateBlog(
 
   db.blogs[idx] = updated;
   await writeLocalDb(db);
+  invalidateCache('blogs:');
   return updated;
 }
 
@@ -704,6 +1065,8 @@ export async function deleteBlog(id: string): Promise<boolean> {
           { associatedBlogId: id },
           { $unset: { associatedBlogId: '' }, $set: { enableEducationalArticle: false } }
         );
+      invalidateCache('blogs:');
+      invalidateCache('products:');
       return true;
     }
     return false;
@@ -719,32 +1082,42 @@ export async function deleteBlog(id: string): Promise<boolean> {
       : p
   );
   await writeLocalDb(db);
+  invalidateCache('blogs:');
+  invalidateCache('products:');
   return true;
 }
 
 // ---------- Policies ----------
 
-export async function getAllPolicies(): Promise<PolicyDocument[]> {
-  const mongoDb = await getReadyMongoDb();
-  if (mongoDb) {
-    const docs = await mongoDb.collection(MONGODB_COLLECTIONS.POLICIES).find({}).toArray();
-    return docs.map((d) => stripMongoId(d) as unknown as PolicyDocument);
-  }
+export const getAllPolicies = cache(async (): Promise<PolicyDocument[]> => {
+  return cachedRead('policies:all', async () =>
+    withMongoDb(
+      async (mongoDb) => {
+        const docs = await mongoDb.collection(MONGODB_COLLECTIONS.POLICIES).find({}).toArray();
+        return docs.map((d) => stripMongoId(d) as unknown as PolicyDocument);
+      },
+      async () => {
+        const db = await readLocalDb();
+        return db.policies;
+      }
+    )
+  );
+});
 
-  const db = await readLocalDb();
-  return db.policies;
-}
-
-export async function getPolicyByType(type: PolicyType): Promise<PolicyDocument | undefined> {
-  const mongoDb = await getReadyMongoDb();
-  if (mongoDb) {
-    const doc = await mongoDb.collection(MONGODB_COLLECTIONS.POLICIES).findOne({ type });
-    return doc ? (stripMongoId(doc) as unknown as PolicyDocument) : undefined;
-  }
-
-  const db = await readLocalDb();
-  return db.policies.find((p) => p.type === type);
-}
+export const getPolicyByType = cache(async (type: PolicyType): Promise<PolicyDocument | undefined> => {
+  return cachedRead(`policies:${type}`, async () =>
+    withMongoDb(
+      async (mongoDb) => {
+        const doc = await mongoDb.collection(MONGODB_COLLECTIONS.POLICIES).findOne({ type });
+        return doc ? (stripMongoId(doc) as unknown as PolicyDocument) : undefined;
+      },
+      async () => {
+        const db = await readLocalDb();
+        return db.policies.find((p) => p.type === type);
+      }
+    )
+  );
+});
 
 export async function updatePolicy(
   type: PolicyType,
@@ -766,6 +1139,7 @@ export async function updatePolicy(
       updatedAt: new Date().toISOString().slice(0, 10)
     };
     await col.replaceOne({ type }, updated);
+    invalidateCache('policies:');
     return updated;
   }
 
@@ -784,26 +1158,31 @@ export async function updatePolicy(
   };
   db.policies[idx] = updated;
   await writeLocalDb(db);
+  invalidateCache('policies:');
   return updated;
 }
 
 // ---------- Site Settings (Dynamic Store Info, Hero Slides, Testimonials, FAQs) ----------
 
-export async function getSiteSettings(): Promise<SiteSettings> {
-  const mongoDb = await getReadyMongoDb();
-  if (mongoDb) {
-    const doc = await mongoDb
-      .collection(MONGODB_COLLECTIONS.SITE_SETTINGS)
-      .findOne({ id: 'default' });
-    if (doc) return stripMongoId(doc) as unknown as SiteSettings;
-    const fallback = createDefaultSiteSettings();
-    await mongoDb.collection(MONGODB_COLLECTIONS.SITE_SETTINGS).insertOne({ ...fallback });
-    return fallback;
-  }
-
-  const db = await readLocalDb();
-  return db.siteSettings;
-}
+export const getSiteSettings = cache(async (): Promise<SiteSettings> => {
+  return cachedRead('settings:default', async () =>
+    withMongoDb(
+      async (mongoDb) => {
+        const doc = await mongoDb
+          .collection(MONGODB_COLLECTIONS.SITE_SETTINGS)
+          .findOne({ id: 'default' });
+        if (doc) return normalizeSiteSettings(stripMongoId(doc) as unknown as Partial<SiteSettings>);
+        const fallback = createDefaultSiteSettings();
+        await mongoDb.collection(MONGODB_COLLECTIONS.SITE_SETTINGS).insertOne({ ...fallback });
+        return fallback;
+      },
+      async () => {
+        const db = await readLocalDb();
+        return normalizeSiteSettings(db.siteSettings);
+      }
+    )
+  );
+});
 
 export async function updateSiteSettings(patch: Partial<SiteSettings>): Promise<SiteSettings> {
   const mongoDb = await getReadyMongoDb();
@@ -817,6 +1196,7 @@ export async function updateSiteSettings(patch: Partial<SiteSettings>): Promise<
       updatedAt: new Date().toISOString()
     };
     await col.replaceOne({ id: 'default' }, updated, { upsert: true });
+    invalidateCache('settings:');
     return updated;
   }
 
@@ -829,5 +1209,6 @@ export async function updateSiteSettings(patch: Partial<SiteSettings>): Promise<
   };
   db.siteSettings = updated;
   await writeLocalDb(db);
+  invalidateCache('settings:');
   return updated;
 }

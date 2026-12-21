@@ -38,37 +38,37 @@ export const Footer: React.FC<FooterProps> = ({ brands, settings }) => {
             <h3 className="font-serif text-base font-semibold text-white mb-4">Explore</h3>
             <ul className="space-y-2.5 text-sm text-sage/80">
               <li>
-                <Link href="/" className="hover:text-limeaccent transition-colors">
+                <Link href="/" prefetch={false} className="hover:text-limeaccent transition-colors">
                   Home
                 </Link>
               </li>
               <li>
-                <Link href="/shop" className="hover:text-limeaccent transition-colors">
+                <Link href="/shop" prefetch={false} className="hover:text-limeaccent transition-colors">
                   Shop All Formulations
                 </Link>
               </li>
               <li>
-                <Link href="/blogs" className="hover:text-limeaccent transition-colors">
+                <Link href="/blogs" prefetch={false} className="hover:text-limeaccent transition-colors">
                   Ayurveda Knowledge
                 </Link>
               </li>
               <li>
-                <Link href="/about" className="hover:text-limeaccent transition-colors">
+                <Link href="/about" prefetch={false} className="hover:text-limeaccent transition-colors">
                   About {settings.name}
                 </Link>
               </li>
               <li>
-                <Link href="/ayurveda" className="hover:text-limeaccent transition-colors">
+                <Link href="/ayurveda" prefetch={false} className="hover:text-limeaccent transition-colors">
                   The Ayurveda Way (Guide)
                 </Link>
               </li>
               <li>
-                <Link href="/cart" className="hover:text-limeaccent transition-colors">
+                <Link href="/cart" prefetch={false} className="hover:text-limeaccent transition-colors">
                   Shopping Bag
                 </Link>
               </li>
               <li>
-                <Link href="/contact" className="hover:text-limeaccent transition-colors">
+                <Link href="/contact" prefetch={false} className="hover:text-limeaccent transition-colors">
                   Contact &amp; Store Details
                 </Link>
               </li>
@@ -82,6 +82,7 @@ export const Footer: React.FC<FooterProps> = ({ brands, settings }) => {
                 <li key={b.id}>
                   <Link
                     href={`/shop?brand=${b.id}`}
+                    prefetch={false}
                     className="hover:text-limeaccent transition-colors"
                   >
                     {b.name}
@@ -116,16 +117,16 @@ export const Footer: React.FC<FooterProps> = ({ brands, settings }) => {
                 Policies &amp; Store Admin
               </p>
               <div className="flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-sage/75">
-                <Link href="/return-refund-policy" className="hover:text-limeaccent">
+                <Link href="/return-refund-policy" prefetch={false} className="hover:text-limeaccent">
                   Return &amp; Refund Policy
                 </Link>
-                <Link href="/cancellation-policy" className="hover:text-limeaccent">
+                <Link href="/cancellation-policy" prefetch={false} className="hover:text-limeaccent">
                   Cancellation Policy
                 </Link>
-                <Link href="/shipping-policy" className="hover:text-limeaccent">
+                <Link href="/shipping-policy" prefetch={false} className="hover:text-limeaccent">
                   Shipping Policy
                 </Link>
-                <Link href="/admin" className="hover:text-limeaccent">
+                <Link href="/admin" prefetch={false} className="hover:text-limeaccent">
                   Admin CMS
                 </Link>
               </div>

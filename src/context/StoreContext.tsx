@@ -50,15 +50,22 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     try {
       const rawCart = localStorage.getItem(CART_STORAGE_KEY);
       if (rawCart !== null) {
-        setCart(JSON.parse(rawCart) as CartItem[]);
+        const parsed = JSON.parse(rawCart);
+        if (Array.isArray(parsed)) {
+          setCart(parsed.filter((item) => item && typeof item.productId === 'string'));
+        }
       }
 
       const rawWishlist = localStorage.getItem(WISHLIST_STORAGE_KEY);
       if (rawWishlist !== null) {
-        setWishlist(JSON.parse(rawWishlist) as string[]);
+        const parsed = JSON.parse(rawWishlist);
+        if (Array.isArray(parsed)) {
+          setWishlist(parsed.filter((id) => typeof id === 'string'));
+        }
       }
     } catch {
       setCart([]);
+      setWishlist([]);
     }
     setHydrated(true);
   }, []);
@@ -91,10 +98,16 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   const addToCart = useCallback(
     (product: Product, variantId?: string, quantity = 1) => {
+      const variants = Array.isArray(product.variants) ? product.variants : [];
       const chosenVariant =
-        product.variants.find((v) => v.id === variantId) ??
-        product.variants.find((v) => v.price === product.price) ??
-        product.variants[0];
+        variants.find((v) => v.id === variantId) ??
+        variants.find((v) => v.price === product.price) ??
+        variants[0] ?? {
+          id: `${product.id}-default`,
+          label: product.weightQuantity || 'Standard Pack',
+          price: Number(product.price ?? product.regularPrice ?? 0) || 0,
+          regularPrice: Number(product.regularPrice ?? product.price ?? 0) || 0
+        };
 
       setCart((prev) => {
         const existingIndex = prev.findIndex(

@@ -1,15 +1,20 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Filter, Search, SlidersHorizontal, X } from 'lucide-react';
 import { ProductCard } from '@/components/ProductCard';
-import { fetchProducts } from '@/services/api';
+import { fetchProducts, filterAndSortProducts } from '@/services/api';
 import { Brand, Product } from '@/types/store';
 
 const PAGE_SIZE = 12;
 
-export const ShopClient: React.FC<{ brands: Brand[] }> = ({ brands }) => {
+interface ShopClientProps {
+  brands: Brand[];
+  initialProducts?: Product[];
+}
+
+export const ShopClient: React.FC<ShopClientProps> = ({ brands, initialProducts }) => {
   const searchParams = useSearchParams();
   const router = useRouter();
 
@@ -21,8 +26,8 @@ export const ShopClient: React.FC<{ brands: Brand[] }> = ({ brands }) => {
   const [maxPrice, setMaxPrice] = useState<number>(3500);
   const [sortBy, setSortBy] = useState<'popularity' | 'price-asc' | 'price-desc'>('popularity');
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
-  const [products, setProducts] = useState<Product[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [allProducts, setAllProducts] = useState<Product[]>(initialProducts ?? []);
+  const [loading, setLoading] = useState(!initialProducts);
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
 
   useEffect(() => {
@@ -31,23 +36,35 @@ export const ShopClient: React.FC<{ brands: Brand[] }> = ({ brands }) => {
   }, [searchParams]);
 
   useEffect(() => {
+    if (initialProducts) {
+      setAllProducts(initialProducts);
+      setLoading(false);
+      return;
+    }
     let active = true;
     setLoading(true);
-    fetchProducts({
-      brandId: selectedBrand,
-      search: searchTerm,
-      maxPrice,
-      sortBy
-    }).then((data) => {
+    fetchProducts().then((data) => {
       if (active) {
-        setProducts(data);
-        setVisibleCount(PAGE_SIZE);
+        setAllProducts(data);
         setLoading(false);
       }
     });
     return () => {
       active = false;
     };
+  }, [initialProducts]);
+
+  const products = useMemo(() => {
+    return filterAndSortProducts(allProducts, {
+      brandId: selectedBrand,
+      search: searchTerm,
+      maxPrice,
+      sortBy
+    });
+  }, [allProducts, selectedBrand, searchTerm, maxPrice, sortBy]);
+
+  useEffect(() => {
+    setVisibleCount(PAGE_SIZE);
   }, [selectedBrand, searchTerm, maxPrice, sortBy]);
 
   const handleBrandChange = (brandId: string) => {

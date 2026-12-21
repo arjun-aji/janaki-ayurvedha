@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { ProductDetailClient } from '@/components/ProductDetailClient';
 import {
-  getAllProducts,
+  getAllProductSummaries,
   getBlogById,
   getProductBySlug
 } from '@/lib/cmsStore';
@@ -55,7 +55,7 @@ export default async function ProductDetailPage({ params }: ProductPageProps) {
     notFound();
   }
 
-  const allProducts = await getAllProducts(false);
+  const allProducts = await getAllProductSummaries();
   const sameBrandOrCat = allProducts.filter(
     (p) => p.id !== product.id && (p.brandId === product.brandId || p.category === product.category)
   );

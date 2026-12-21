@@ -13,11 +13,14 @@ export async function GET(request: Request) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
     const blogs = await getAllBlogs(true);
-    return NextResponse.json({ blogs });
+    return NextResponse.json({ blogs }, { headers: { 'Cache-Control': 'no-store' } });
   }
 
   const blogs = await getAllBlogs(false);
-  return NextResponse.json({ blogs });
+  return NextResponse.json(
+    { blogs },
+    { headers: { 'Cache-Control': 'public, s-maxage=30, stale-while-revalidate=120' } }
+  );
 }
 
 export async function POST(request: Request) {
