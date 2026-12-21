@@ -1,10 +1,12 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
   ArrowRight,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   FlaskConical,
   Leaf,
   MapPin,
@@ -32,8 +34,9 @@ export const HomeClient: React.FC<HomeClientProps> = ({
   settings
 }) => {
   const [slideIndex, setSlideIndex] = useState(0);
-  const [showAllBrands, setShowAllBrands] = useState(false);
+  const [brandsPaused, setBrandsPaused] = useState(false);
   const [newsletterEmail, setNewsletterEmail] = useState('');
+  const brandsScrollRef = useRef<HTMLDivElement | null>(null);
   const { showToast } = useStore();
 
   const slides =
@@ -50,7 +53,41 @@ export const HomeClient: React.FC<HomeClientProps> = ({
           }
         ];
   const currentSlide = slides[slideIndex] || slides[0];
-  const displayedBrands = showAllBrands ? brands : brands.slice(0, 7);
+  const scrollableBrands = brands.length > 1 ? [...brands, ...brands] : brands;
+
+  useEffect(() => {
+    if (brands.length <= 1 || brandsPaused) return;
+    if (
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    ) {
+      return;
+    }
+
+    let rafId = 0;
+    const step = () => {
+      const el = brandsScrollRef.current;
+      if (el) {
+        const half = el.scrollWidth / 2;
+        if (half > 0) {
+          el.scrollLeft += 0.65;
+          if (el.scrollLeft >= half) {
+            el.scrollLeft -= half;
+          }
+        }
+      }
+      rafId = requestAnimationFrame(step);
+    };
+
+    rafId = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(rafId);
+  }, [brands.length, brandsPaused]);
+
+  const scrollBrandsBy = (delta: number) => {
+    const el = brandsScrollRef.current;
+    if (!el) return;
+    el.scrollBy({ left: delta, behavior: 'smooth' });
+  };
 
   const handleNewsletterSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -177,33 +214,66 @@ export const HomeClient: React.FC<HomeClientProps> = ({
       {/* 2. Shop by Brand */}
       <section className="py-8 sm:py-10 bg-cream" id="brands">
         <div className="max-w-[1260px] mx-auto px-4 sm:px-7">
-          <SectionHeading
-            title="Shop by Brand"
-            actionLabel={`View All ${brands.length} Brands`}
-            actionTo="/shop"
-          />
+          <div className="flex items-center justify-between gap-4 mb-5">
+            <div className="flex items-center gap-2.5 flex-1 min-w-0">
+              <Leaf className="w-5 h-5 text-botanical shrink-0" strokeWidth={1.75} />
+              <h2 className="font-serif text-[22px] sm:text-[26px] font-bold text-ink tracking-tight whitespace-nowrap">
+                Shop by Brand
+              </h2>
+              <span className="hidden sm:block h-px bg-ink/15 flex-1 ml-2 max-w-[320px]" />
+            </div>
 
-          <div className="flex overflow-x-auto no-scrollbar gap-3 sm:grid sm:grid-cols-4 lg:grid-cols-7">
-            {displayedBrands.map((brand) => (
-              <div key={brand.id} className="min-w-[148px] sm:min-w-0">
+            <div className="flex items-center gap-2 shrink-0">
+              <div className="hidden sm:flex items-center gap-1.5 mr-1">
+                <button
+                  type="button"
+                  onClick={() => scrollBrandsBy(-340)}
+                  aria-label="Scroll brands left"
+                  className="w-8 h-8 rounded-full border border-ink/15 bg-white hover:bg-sage text-ink inline-flex items-center justify-center transition-colors"
+                >
+                  <ChevronLeft className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => scrollBrandsBy(340)}
+                  aria-label="Scroll brands right"
+                  className="w-8 h-8 rounded-full border border-ink/15 bg-white hover:bg-sage text-ink inline-flex items-center justify-center transition-colors"
+                >
+                  <ChevronRight className="w-4 h-4" />
+                </button>
+              </div>
+
+              <Link
+                href="/shop"
+                className="inline-flex items-center gap-1.5 text-xs sm:text-[13.5px] font-medium text-ink/80 hover:text-forest transition-colors whitespace-nowrap"
+              >
+                <span>View All {brands.length} Brands</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </Link>
+            </div>
+          </div>
+
+          <div
+            ref={brandsScrollRef}
+            onMouseEnter={() => setBrandsPaused(true)}
+            onMouseLeave={() => setBrandsPaused(false)}
+            onTouchStart={() => setBrandsPaused(true)}
+            onTouchEnd={() => setBrandsPaused(false)}
+            onFocus={() => setBrandsPaused(true)}
+            onBlur={() => setBrandsPaused(false)}
+            className="flex overflow-x-auto no-scrollbar gap-3 pb-1"
+            aria-label="Partner Ayurvedic brands carousel"
+          >
+            {scrollableBrands.map((brand, idx) => (
+              <div
+                key={`${brand.id}-${idx}`}
+                aria-hidden={idx >= brands.length}
+                className="min-w-[148px] sm:min-w-[164px] shrink-0"
+              >
                 <BrandCard brand={brand} />
               </div>
             ))}
           </div>
-
-          {brands.length > 7 && (
-            <div className="mt-4 flex justify-center sm:justify-end">
-              <button
-                type="button"
-                onClick={() => setShowAllBrands((prev) => !prev)}
-                className="text-xs font-semibold text-forest hover:underline"
-              >
-                {showAllBrands
-                  ? 'Show Featured 7 Brands'
-                  : `Expand All ${brands.length} Partner Brands`}
-              </button>
-            </div>
-          )}
         </div>
       </section>
 
