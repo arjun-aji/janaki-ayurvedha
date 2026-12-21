@@ -98,6 +98,16 @@ export default async function AboutPage() {
                 className="group rounded-2xl bg-sage/65 hover:bg-sage border border-botanical/15 hover:border-botanical/40 p-5 transition-all flex flex-col justify-between"
               >
                 <div>
+                  {brand.logoUrl && (
+                    <div className="h-10 w-fit rounded-lg bg-white/90 px-2.5 py-1 flex items-center justify-center mb-3 border border-botanical/10">
+                      <img
+                        src={brand.logoUrl}
+                        alt={brand.name}
+                        loading="lazy"
+                        className="max-h-7 w-auto max-w-[110px] object-contain"
+                      />
+                    </div>
+                  )}
                   <div className="flex items-center justify-between gap-2 mb-1.5">
                     <h3 className="font-serif text-lg font-bold text-ink group-hover:text-forest">
                       {brand.name}

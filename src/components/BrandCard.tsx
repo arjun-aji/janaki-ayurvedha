@@ -12,16 +12,18 @@ export const BrandCard: React.FC<BrandCardProps> = ({ brand }) => {
     <Link
       href={`/shop?brand=${brand.id}`}
       prefetch={false}
-      className="group bg-sage/90 hover:bg-sage border border-botanical/10 hover:border-botanical/35 rounded-xl px-3.5 py-4 flex flex-col items-center justify-center text-center min-h-[86px] transition-all duration-200 hover:-translate-y-0.5"
+      className="group bg-sage/90 hover:bg-sage border border-botanical/10 hover:border-botanical/35 rounded-xl px-3.5 py-3.5 flex flex-col items-center justify-center text-center min-h-[104px] transition-all duration-200 hover:-translate-y-0.5"
       aria-label={`Browse products from ${brand.name}`}
     >
       {brand.logoUrl ? (
-        <img
-          src={brand.logoUrl}
-          alt={brand.name}
-          loading="lazy"
-          className="h-8 w-auto max-w-[100px] object-contain mb-1.5"
-        />
+        <div className="h-11 w-full rounded-lg bg-white/85 px-2.5 py-1 flex items-center justify-center mb-2 border border-botanical/10">
+          <img
+            src={brand.logoUrl}
+            alt={brand.name}
+            loading="lazy"
+            className="max-h-8 w-auto max-w-[105px] object-contain"
+          />
+        </div>
       ) : (
         <div className="inline-flex items-center gap-1 text-botanical/70 mb-1">
           <Leaf className="w-3.5 h-3.5 group-hover:text-forest transition-colors" strokeWidth={1.75} />
