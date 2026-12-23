@@ -43,15 +43,15 @@ export const HomeClient: React.FC<HomeClientProps> = ({
     Array.isArray(settings.heroSlides) && settings.heroSlides.length > 0
       ? settings.heroSlides
       : [
-          {
-            eyebrow: 'AUTHENTIC AYURVEDHA',
-            title: 'Timeless Healing for Modern Living',
-            description:
-              'Pure, traditional and effective Ayurvedic formulations for a healthier, balanced life.',
-            ctaLabel: 'Shop Now',
-            ctaTo: '/shop'
-          }
-        ];
+        {
+          eyebrow: 'AUTHENTIC AYURVEDHA',
+          title: 'Timeless Healing for Modern Living',
+          description:
+            'Pure, traditional and effective Ayurvedic formulations for a healthier, balanced life.',
+          ctaLabel: 'Shop Now',
+          ctaTo: '/shop'
+        }
+      ];
   const currentSlide = slides[slideIndex] || slides[0];
   const scrollableBrands = brands.length > 1 ? [...brands, ...brands] : brands;
 
@@ -203,9 +203,8 @@ export const HomeClient: React.FC<HomeClientProps> = ({
               aria-selected={slideIndex === idx}
               aria-label={`Hero slide ${idx + 1}`}
               onClick={() => setSlideIndex(idx)}
-              className={`w-2 h-2 rounded-full transition-all ${
-                slideIndex === idx ? 'bg-limeaccent scale-125' : 'bg-white/60 hover:bg-white'
-              }`}
+              className={`w-2 h-2 rounded-full transition-all ${slideIndex === idx ? 'bg-limeaccent scale-125' : 'bg-white/60 hover:bg-white'
+                }`}
             />
           ))}
         </div>
@@ -357,7 +356,7 @@ export const HomeClient: React.FC<HomeClientProps> = ({
           <div className="lg:col-span-7 bg-white rounded-2xl border border-ink/10 p-6 sm:p-8 flex flex-col justify-between">
             <div>
               <p className="text-xs font-semibold tracking-[0.14em] uppercase text-botanical mb-2">
-                ABOUT OUR OUSHADHI
+                ABOUT OUR STORE
               </p>
               <h2 className="font-serif text-2xl sm:text-3xl font-bold text-ink mb-3">
                 Rooted in Varkala’s Living Ayurvedic Tradition

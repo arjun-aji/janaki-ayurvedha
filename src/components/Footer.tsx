@@ -130,9 +130,7 @@ export const Footer: React.FC<FooterProps> = ({ brands, settings }) => {
                 <Link href="/shipping-policy" prefetch={false} className="hover:text-limeaccent">
                   Shipping Policy
                 </Link>
-                <Link href="/admin" prefetch={false} className="hover:text-limeaccent">
-                  Admin CMS
-                </Link>
+
               </div>
             </div>
           </div>
