@@ -6,9 +6,9 @@ import { buildCanonicalUrl } from '@/lib/seo';
 export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
-  title: 'Janaki Ayurvedha Store | Oushadhi — Authentic Ayurveda in Varkala, Kerala',
+  title: 'India Ayurveda Store — Ancient Ayurveda Wellness | Janaki Ayurvedha Store',
   description:
-    'Shop authentic Ayurvedic formulations from Vaidyaratnam, Oushadhi, Sreedhareeyam, Nagarjuna, Santhigiri, SNA Oushadhasala, Dhootapapeshwar, and Himalaya at Janaki Ayurvedha Store, Varkala.',
+    'Shop authentic Ayurvedic formulations from Vaidyaratnam, Oushadhi, Sreedhareeyam, Nagarjuna, Santhigiri, SNA Oushadhasala, Dhootapapeshwar, and Himalaya at India Ayurveda Store (physical store: Janaki Ayurvedha Store, Varkala).',
   alternates: {
     canonical: buildCanonicalUrl('/')
   }

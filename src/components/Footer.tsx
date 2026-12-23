@@ -15,11 +15,15 @@ export const Footer: React.FC<FooterProps> = ({ brands, settings }) => {
       <div className="max-w-[1260px] mx-auto px-4 sm:px-7 py-12 sm:py-14">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-10">
           <div>
-            <Link href="/" className="inline-block mb-4">
+            <Link href="/" className="inline-block mb-3">
               <BrandMark inverted />
             </Link>
-            <p className="text-sm text-sage/80 leading-relaxed max-w-xs">
-              {settings.legacy}. Traditional Ayurvedic dispensary in {settings.shortLocation}.
+            <p className="text-sm font-semibold text-limeaccent tracking-wide mb-2">
+              Ancient Ayurveda Wellness | Delivered to Your Doorstep
+            </p>
+            <p className="text-xs sm:text-sm text-sage/80 leading-relaxed max-w-xs">
+              Physical Store: <strong className="text-white">{settings.name}</strong> ({settings.subtitle}).{' '}
+              {settings.legacy} in {settings.shortLocation}.
             </p>
             <div className="mt-5 flex items-center gap-3">
               <a
@@ -134,12 +138,9 @@ export const Footer: React.FC<FooterProps> = ({ brands, settings }) => {
           </div>
         </div>
 
-        <div className="mt-10 pt-6 border-t border-white/10 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-sage/65">
-          <p>
-            © {new Date().getFullYear()} {settings.name} ({settings.subtitle}). All rights
-            reserved.
-          </p>
-          <p>Managed dynamically via {settings.name} CMS.</p>
+        <div className="mt-10 pt-6 border-t border-white/10 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-sage/75 text-center sm:text-left">
+          <p>©️ India Ayurveda Store 2026 All Rights Reserved.</p>
+          <p className="font-semibold text-sage">Owned By SPMT INDIA EXIM</p>
         </div>
       </div>
     </footer>

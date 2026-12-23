@@ -42,7 +42,7 @@ export const Header: React.FC = () => {
 
           <Link
             href="/"
-            aria-label="Janaki Ayurvedha Store Home"
+            aria-label="India Ayurveda Store Home"
             onClick={() => setMobileMenuOpen(false)}
           >
             <BrandMark />

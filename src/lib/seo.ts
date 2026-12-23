@@ -19,8 +19,8 @@ export function buildOrganizationJsonLd(settings?: SiteSettings) {
   return {
     '@context': 'https://schema.org',
     '@type': 'Store',
-    name: settings?.name || 'Janaki Ayurvedha Store',
-    alternateName: settings?.subtitle || 'Oushadhi',
+    name: 'India Ayurveda Store',
+    alternateName: settings?.name || 'Janaki Ayurvedha Store (Oushadhi)',
     url: SITE_URL,
     telephone: settings?.phoneDisplay || '+91 81291 56167',
     address: {
@@ -90,7 +90,7 @@ export function buildArticleJsonLd(article: BlogArticle) {
     },
     publisher: {
       '@type': 'Organization',
-      name: 'Janaki Ayurvedha Store'
+      name: 'India Ayurveda Store'
     },
     mainEntityOfPage: {
       '@type': 'WebPage',

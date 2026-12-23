@@ -15,3 +15,6 @@ dist/
 
 # Nested clone directory
 janaki-ayurvedha/
+
+# Local design source files
+public/assets 2/
