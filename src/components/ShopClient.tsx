@@ -156,7 +156,7 @@ export const ShopClient: React.FC<ShopClientProps> = ({ brands, initialProducts 
       <div className="bg-forest text-white py-9 sm:py-11">
         <div className="max-w-[1260px] mx-auto px-4 sm:px-7">
           <p className="text-xs font-semibold tracking-[0.14em] uppercase text-limeaccent mb-1.5">
-            OUSHAADHI DISPENSARY
+            AYURVEDHA DISPENSARY
           </p>
           <h1 className="font-serif text-3xl sm:text-4xl font-bold">
             {activeBrandObj ? activeBrandObj.name : 'Shop Ayurvedic Formulations'}

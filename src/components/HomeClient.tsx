@@ -44,10 +44,10 @@ export const HomeClient: React.FC<HomeClientProps> = ({
       ? settings.heroSlides
       : [
         {
-          eyebrow: 'AUTHENTIC AYURVEDHA',
-          title: 'Timeless Healing for Modern Living',
+          eyebrow: 'ALL TRUSTED BRANDS • ONE STORE',
+          title: 'Every Authentic Ayurveda Brand, One Trusted Store',
           description:
-            'Pure, traditional and effective Ayurvedic formulations for a healthier, balanced life.',
+            'Shop genuine classical and modern formulations from India’s most respected Ayurvedic houses—curated under one roof.',
           ctaLabel: 'Shop Now',
           ctaTo: '/shop'
         }
