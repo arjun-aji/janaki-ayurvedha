@@ -54,7 +54,7 @@ export const ProductDetailClient: React.FC<ProductDetailClientProps> = ({
   const [selectedImage, setSelectedImage] = useState(0);
   const [selectedVariantId, setSelectedVariantId] = useState(defaultVar?.id ?? '');
   const [quantity, setQuantity] = useState(1);
-  const [openAccordions, setOpenAccordions] = useState<string[]>(['description', 'ingredients']);
+  const [openAccordions, setOpenAccordions] = useState<string[]>(['ingredients', 'usage']);
   const [blogSummaryOpen, setBlogSummaryOpen] = useState(false);
 
   const activeVariant =
@@ -83,20 +83,8 @@ export const ProductDetailClient: React.FC<ProductDetailClientProps> = ({
     router.push('/checkout');
   };
 
-  // Build optional Ayurvedic & product info blocks cleanly
+  // Build optional Ayurvedic & product info blocks cleanly (description last)
   const accordionBlocks: AccordionBlock[] = [];
-
-  if (product.fullDescription || product.shortDescription) {
-    accordionBlocks.push({
-      id: 'description',
-      title: 'Product Description',
-      content: (
-        <p className="text-ink/80 leading-relaxed">
-          {product.fullDescription || product.shortDescription}
-        </p>
-      )
-    });
-  }
 
   if (product.mainIngredients || (product.ingredientsDetails && product.ingredientsDetails.length > 0)) {
     accordionBlocks.push({
@@ -123,6 +111,14 @@ export const ProductDetailClient: React.FC<ProductDetailClientProps> = ({
     });
   }
 
+  if (product.directionsForUsage) {
+    accordionBlocks.push({
+      id: 'usage',
+      title: 'Directions for Usage',
+      content: <p className="text-ink/80 leading-relaxed">{product.directionsForUsage}</p>
+    });
+  }
+
   if (product.indications) {
     accordionBlocks.push({
       id: 'indications',
@@ -136,14 +132,6 @@ export const ProductDetailClient: React.FC<ProductDetailClientProps> = ({
           </p>
         </div>
       )
-    });
-  }
-
-  if (product.directionsForUsage) {
-    accordionBlocks.push({
-      id: 'usage',
-      title: 'Directions for Usage',
-      content: <p className="text-ink/80 leading-relaxed">{product.directionsForUsage}</p>
     });
   }
 
@@ -225,6 +213,18 @@ export const ProductDetailClient: React.FC<ProductDetailClientProps> = ({
             </div>
           )}
         </dl>
+      )
+    });
+  }
+
+  if (product.fullDescription || product.shortDescription) {
+    accordionBlocks.push({
+      id: 'description',
+      title: 'Product Description',
+      content: (
+        <p className="text-ink/80 leading-relaxed">
+          {product.fullDescription || product.shortDescription}
+        </p>
       )
     });
   }
