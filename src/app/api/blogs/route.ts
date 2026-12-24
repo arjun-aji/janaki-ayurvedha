@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { isAdminAuthenticated } from '@/lib/adminAuth';
+import { handleCmsApiError, revalidateStorefrontPaths } from '@/lib/apiUtils';
 import { createBlog, getAllBlogs } from '@/lib/cmsStore';
 import { BlogArticle } from '@/types/store';
 
@@ -62,8 +63,9 @@ export async function POST(request: Request) {
       relatedProductIds: Array.isArray(body.relatedProductIds) ? body.relatedProductIds : []
     });
 
+    revalidateStorefrontPaths([`/blogs/${created.slug}`]);
     return NextResponse.json({ blog: created }, { status: 201 });
-  } catch {
-    return NextResponse.json({ error: 'Unable to create article.' }, { status: 400 });
+  } catch (err) {
+    return handleCmsApiError(err, 'Unable to create article.');
   }
 }

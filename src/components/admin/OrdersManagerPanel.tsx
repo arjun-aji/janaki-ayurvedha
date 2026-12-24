@@ -15,6 +15,7 @@ import {
   XCircle
 } from 'lucide-react';
 import { useStore } from '@/context/StoreContext';
+import { adminFetchJson } from '@/lib/adminFetch';
 import { Order, OrderStatus } from '@/types/store';
 
 interface OrdersManagerPanelProps {
@@ -108,13 +109,13 @@ export const OrdersManagerPanel: React.FC<OrdersManagerPanelProps> = ({
   ) => {
     setSavingId(order.id);
     try {
-      const res = await fetch(`/api/orders/${order.id}`, {
+      const result = await adminFetchJson<{ order: Order }>(`/api/orders/${order.id}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(patch)
       });
-      if (!res.ok) {
-        showToast('Failed to update order', 'warning');
+      if (!result.ok) {
+        showToast(result.error || 'Failed to update order', 'warning');
         return;
       }
       showToast(`Order ${order.orderNumber} updated`);
@@ -125,12 +126,14 @@ export const OrdersManagerPanel: React.FC<OrdersManagerPanelProps> = ({
   };
 
   const handleDeleteOrder = async (order: Order) => {
-    const res = await fetch(`/api/orders/${order.id}`, { method: 'DELETE' });
-    if (res.ok) {
+    const result = await adminFetchJson<{ deleted: boolean }>(`/api/orders/${order.id}`, {
+      method: 'DELETE'
+    });
+    if (result.ok) {
       showToast(`Deleted order ${order.orderNumber}`, 'info');
       await onRefresh();
     } else {
-      showToast('Failed to delete order', 'warning');
+      showToast(result.error || 'Failed to delete order', 'warning');
     }
   };
 

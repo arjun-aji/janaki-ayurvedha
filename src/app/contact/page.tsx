@@ -36,7 +36,7 @@ export default async function ContactPage() {
             <div>
               <h2 className="font-serif text-2xl font-bold text-ink">{settings.name}</h2>
               <p className="text-xs font-semibold uppercase tracking-widest text-botanical mt-0.5">
-                | {settings.subtitle} | Est. 1992
+                Est. 1992
               </p>
             </div>
 

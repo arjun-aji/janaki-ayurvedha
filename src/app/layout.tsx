@@ -27,11 +27,11 @@ const lora = Lora({
 
 export const metadata: Metadata = {
   title: {
-    default: 'India Ayurveda Store | Janaki Ayurvedha Store (Oushadhi), Varkala, Kerala',
+    default: 'India Ayurveda Store | Authentic Ayurvedic Dispensary, Varkala, Kerala',
     template: '%s | India Ayurveda Store'
   },
   description:
-    'India Ayurveda Store (physical dispensary: Janaki Ayurvedha Store, Oushadhi, Varkala, Kerala) — Ancient Ayurveda Wellness delivered to your doorstep.'
+    'India Ayurveda Store — Ancient Ayurveda Wellness delivered to your doorstep from Varkala, Kerala.'
 };
 
 export default async function RootLayout({

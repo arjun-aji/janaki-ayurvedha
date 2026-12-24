@@ -17,9 +17,6 @@ export const BrandMark: React.FC<BrandMarkProps> = ({ inverted = false }) => {
           <span className="font-serif text-lg font-bold text-white tracking-tight">
             India Ayurveda Store
           </span>
-          <span className="text-[11px] font-medium text-limeaccent/95">
-            Physical Store: Janaki Ayurvedha Store
-          </span>
         </div>
       </div>
     );

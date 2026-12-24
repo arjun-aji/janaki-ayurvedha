@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { isAdminAuthenticated } from '@/lib/adminAuth';
+import { handleCmsApiError, revalidateStorefrontPaths } from '@/lib/apiUtils';
 import { deleteProduct, updateProduct } from '@/lib/cmsStore';
 import { Product } from '@/types/store';
 
@@ -19,9 +20,10 @@ export async function PUT(
     if (!updated) {
       return NextResponse.json({ error: 'Product not found' }, { status: 404 });
     }
+    revalidateStorefrontPaths([`/product/${updated.slug}`]);
     return NextResponse.json({ product: updated });
-  } catch {
-    return NextResponse.json({ error: 'Failed to update product' }, { status: 400 });
+  } catch (err) {
+    return handleCmsApiError(err, 'Failed to update product.');
   }
 }
 
@@ -34,10 +36,15 @@ export async function DELETE(
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
-  const { id } = await context.params;
-  const deleted = await deleteProduct(id);
-  if (!deleted) {
-    return NextResponse.json({ error: 'Product not found' }, { status: 404 });
+  try {
+    const { id } = await context.params;
+    const deleted = await deleteProduct(id);
+    if (!deleted) {
+      return NextResponse.json({ error: 'Product not found' }, { status: 404 });
+    }
+    revalidateStorefrontPaths();
+    return NextResponse.json({ deleted: true });
+  } catch (err) {
+    return handleCmsApiError(err, 'Failed to delete product.');
   }
-  return NextResponse.json({ deleted: true });
 }

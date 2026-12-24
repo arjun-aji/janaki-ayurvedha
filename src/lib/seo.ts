@@ -20,7 +20,7 @@ export function buildOrganizationJsonLd(settings?: SiteSettings) {
     '@context': 'https://schema.org',
     '@type': 'Store',
     name: 'India Ayurveda Store',
-    alternateName: settings?.name || 'Janaki Ayurvedha Store (Oushadhi)',
+    alternateName: settings?.name || 'Janaki Ayurvedha Store',
     url: SITE_URL,
     telephone: settings?.phoneDisplay || '+91 81291 56167',
     address: {

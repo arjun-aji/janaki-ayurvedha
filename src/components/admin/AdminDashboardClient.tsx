@@ -30,6 +30,7 @@ import { OrdersManagerPanel } from '@/components/admin/OrdersManagerPanel';
 import { RichTextEditor } from '@/components/admin/RichTextEditor';
 import { SiteSettingsPanel } from '@/components/admin/SiteSettingsPanel';
 import { useStore } from '@/context/StoreContext';
+import { adminFetchJson } from '@/lib/adminFetch';
 import {
   BlogArticle,
   BlogStatus,
@@ -486,7 +487,7 @@ export const AdminDashboardClient: React.FC = () => {
           return;
         }
 
-        const blogRes = await fetch('/api/blogs', {
+        const blogRes = await adminFetchJson<{ blog: BlogArticle }>('/api/blogs', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -514,14 +515,13 @@ export const AdminDashboardClient: React.FC = () => {
           })
         });
 
-        if (!blogRes.ok) {
-          showToast('Failed to create linked educational article', 'warning');
+        if (!blogRes.ok || !blogRes.data?.blog) {
+          showToast(blogRes.error || 'Failed to create linked educational article', 'warning');
           setSavingProduct(false);
           return;
         }
 
-        const createdBlogData = (await blogRes.json()) as { blog: BlogArticle };
-        linkedBlogId = createdBlogData.blog.id;
+        linkedBlogId = blogRes.data.blog.id;
       }
 
       const brandObj = brands.find((b) => b.id === productForm.brandId);
@@ -582,7 +582,7 @@ export const AdminDashboardClient: React.FC = () => {
         associatedBlogId: productForm.enableEducationalArticle ? linkedBlogId || undefined : undefined
       };
 
-      const res = await fetch(
+      const res = await adminFetchJson<{ product: Product }>(
         productForm.id ? `/api/products/${productForm.id}` : '/api/products',
         {
           method: productForm.id ? 'PUT' : 'POST',
@@ -591,12 +591,12 @@ export const AdminDashboardClient: React.FC = () => {
         }
       );
 
-      if (!res.ok) {
-        showToast('Unable to save product', 'warning');
+      if (!res.ok || !res.data?.product) {
+        showToast(res.error || 'Unable to save product', 'warning');
         return;
       }
 
-      const savedData = (await res.json()) as { product: Product };
+      const savedData = res.data;
 
       // Ensure newly created blog links back to the newly created product ID
       if (
@@ -605,17 +605,21 @@ export const AdminDashboardClient: React.FC = () => {
         linkedBlogId &&
         !productForm.id
       ) {
-        await fetch(`/api/blogs/${linkedBlogId}`, {
+        await adminFetchJson(`/api/blogs/${linkedBlogId}`, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ relatedProductIds: [savedData.product.id] })
         });
       }
 
+      setProducts((prev) =>
+        productForm.id
+          ? prev.map((item) => (item.id === savedData.product.id ? savedData.product : item))
+          : [savedData.product, ...prev]
+      );
       showToast(productForm.id ? 'Product updated successfully' : 'New product published');
       setProductForm(emptyProductForm(brands[0]?.id || ''));
       setIsProductModalOpen(false);
-      await loadAllCmsData();
     } finally {
       setSavingProduct(false);
     }
@@ -623,32 +627,39 @@ export const AdminDashboardClient: React.FC = () => {
 
   const handleDeleteProduct = async (id: string) => {
     if (!window.confirm('Delete this product from the catalogue?')) return;
-    const res = await fetch(`/api/products/${id}`, { method: 'DELETE' });
+    const res = await adminFetchJson(`/api/products/${id}`, { method: 'DELETE' });
     if (res.ok) {
+      setProducts((prev) => prev.filter((item) => item.id !== id));
       showToast('Product deleted', 'info');
       if (productForm.id === id) setProductForm(emptyProductForm(brands[0]?.id || ''));
-      loadAllCmsData();
+    } else {
+      showToast(res.error || 'Failed to delete product', 'warning');
     }
   };
 
   const moveProduct = async (index: number, delta: -1 | 1) => {
+    if (reorderingProducts) return;
     const targetIndex = index + delta;
     if (targetIndex < 0 || targetIndex >= products.length) return;
+    const previous = products;
     const next = [...products];
     const [moved] = next.splice(index, 1);
     next.splice(targetIndex, 0, moved);
     setProducts(next);
     setReorderingProducts(true);
     try {
-      const res = await fetch('/api/products', {
+      const res = await adminFetchJson<{ products: Product[] }>('/api/products', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ orderedIds: next.map((item) => item.id) })
       });
       if (!res.ok) {
-        showToast('Failed to save catalog order', 'warning');
-        await loadAllCmsData();
+        setProducts(previous);
+        showToast(res.error || 'Failed to save catalog order', 'warning');
         return;
+      }
+      if (res.data?.products?.length) {
+        setProducts(res.data.products);
       }
       showToast('Catalog display order updated');
     } finally {
@@ -710,20 +721,28 @@ export const AdminDashboardClient: React.FC = () => {
         relatedProductIds: blogForm.relatedProductIds
       };
 
-      const res = await fetch(blogForm.id ? `/api/blogs/${blogForm.id}` : '/api/blogs', {
-        method: blogForm.id ? 'PUT' : 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
-      });
+      const res = await adminFetchJson<{ blog: BlogArticle }>(
+        blogForm.id ? `/api/blogs/${blogForm.id}` : '/api/blogs',
+        {
+          method: blogForm.id ? 'PUT' : 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        }
+      );
 
-      if (!res.ok) {
-        showToast('Failed to save article', 'warning');
+      if (!res.ok || !res.data?.blog) {
+        showToast(res.error || 'Failed to save article', 'warning');
         return;
       }
 
+      const savedBlog = res.data.blog;
+      setBlogs((prev) =>
+        blogForm.id
+          ? prev.map((item) => (item.id === savedBlog.id ? savedBlog : item))
+          : [savedBlog, ...prev]
+      );
       showToast(blogForm.id ? 'Article updated' : 'Article created');
       setBlogForm(emptyBlogForm());
-      await loadAllCmsData();
     } finally {
       setSavingBlog(false);
     }
@@ -731,24 +750,29 @@ export const AdminDashboardClient: React.FC = () => {
 
   const handleToggleBlogStatus = async (b: BlogArticle) => {
     const nextStatus: BlogStatus = b.status === 'published' ? 'draft' : 'published';
-    const res = await fetch(`/api/blogs/${b.id}`, {
+    const res = await adminFetchJson<{ blog: BlogArticle }>(`/api/blogs/${b.id}`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ status: nextStatus })
     });
-    if (res.ok) {
+    if (res.ok && res.data?.blog) {
+      const updated = res.data.blog;
+      setBlogs((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
       showToast(nextStatus === 'published' ? 'Article published' : 'Article moved to draft');
-      loadAllCmsData();
+    } else {
+      showToast(res.error || 'Failed to update article status', 'warning');
     }
   };
 
   const handleDeleteBlog = async (id: string) => {
     if (!window.confirm('Delete this educational article?')) return;
-    const res = await fetch(`/api/blogs/${id}`, { method: 'DELETE' });
+    const res = await adminFetchJson(`/api/blogs/${id}`, { method: 'DELETE' });
     if (res.ok) {
+      setBlogs((prev) => prev.filter((item) => item.id !== id));
       showToast('Article deleted', 'info');
       if (blogForm.id === id) setBlogForm(emptyBlogForm());
-      loadAllCmsData();
+    } else {
+      showToast(res.error || 'Failed to delete article', 'warning');
     }
   };
 
@@ -764,17 +788,21 @@ export const AdminDashboardClient: React.FC = () => {
     if (!policyDraft) return;
     setSavingPolicy(true);
     try {
-      const res = await fetch('/api/policies', {
+      const res = await adminFetchJson<{ policy: PolicyDocument }>('/api/policies', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(policyDraft)
       });
-      if (!res.ok) {
-        showToast('Failed to update policy', 'warning');
+      if (!res.ok || !res.data?.policy) {
+        showToast(res.error || 'Failed to update policy', 'warning');
         return;
       }
-      showToast(`${policyDraft.title} updated`);
-      await loadAllCmsData();
+      const savedPolicy = res.data.policy;
+      setPolicies((prev) =>
+        prev.map((p) => (p.type === savedPolicy.type ? savedPolicy : p))
+      );
+      setPolicyDraft(savedPolicy);
+      showToast(`${savedPolicy.title} updated`);
     } finally {
       setSavingPolicy(false);
     }
@@ -2432,6 +2460,7 @@ export const AdminDashboardClient: React.FC = () => {
         <BrandsManagerPanel
           brands={brands}
           onRefresh={loadAllCmsData}
+          onBrandsUpdated={setBrands}
           onUploadImage={handleLocalFileUpload}
         />
       )}
@@ -2441,6 +2470,7 @@ export const AdminDashboardClient: React.FC = () => {
         <SiteSettingsPanel
           initialSettings={siteSettings}
           onRefresh={loadAllCmsData}
+          onSettingsUpdated={setSiteSettings}
           onUploadImage={handleLocalFileUpload}
         />
       )}

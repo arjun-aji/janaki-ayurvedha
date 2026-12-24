@@ -21,10 +21,14 @@ export const Footer: React.FC<FooterProps> = ({ brands, settings }) => {
             <p className="text-sm font-semibold text-limeaccent tracking-wide mb-2">
               Ancient Ayurveda Wellness | Delivered to Your Doorstep
             </p>
-            <p className="text-xs sm:text-sm text-sage/80 leading-relaxed max-w-xs">
-              Physical Store: <strong className="text-white">{settings.name}</strong> ({settings.subtitle}).{' '}
-              {settings.legacy} in {settings.shortLocation}.
-            </p>
+            {(settings.legacy || settings.shortLocation) && (
+              <p className="text-xs sm:text-sm text-sage/80 leading-relaxed max-w-xs">
+                {[settings.legacy, settings.shortLocation ? `in ${settings.shortLocation}` : '']
+                  .filter(Boolean)
+                  .join(' ')}
+                .
+              </p>
+            )}
             <div className="mt-5 flex items-center gap-3">
               <a
                 href={settings.whatsappUrl}

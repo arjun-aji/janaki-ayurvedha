@@ -3,11 +3,13 @@
 import React, { useState } from 'react';
 import { Plus, Save, Upload } from 'lucide-react';
 import { useStore } from '@/context/StoreContext';
+import { adminFetchJson } from '@/lib/adminFetch';
 import { SiteSettings } from '@/types/store';
 
 interface SiteSettingsPanelProps {
   initialSettings: SiteSettings;
   onRefresh: () => Promise<void>;
+  onSettingsUpdated?: (settings: SiteSettings) => void;
   onUploadImage: (
     e: React.ChangeEvent<HTMLInputElement>,
     onLoadUrl: (url: string) => void,
@@ -18,6 +20,7 @@ interface SiteSettingsPanelProps {
 export const SiteSettingsPanel: React.FC<SiteSettingsPanelProps> = ({
   initialSettings,
   onRefresh,
+  onSettingsUpdated,
   onUploadImage
 }) => {
   const { showToast } = useStore();
@@ -28,17 +31,21 @@ export const SiteSettingsPanel: React.FC<SiteSettingsPanelProps> = ({
     e.preventDefault();
     setSaving(true);
     try {
-      const res = await fetch('/api/settings', {
+      const result = await adminFetchJson<{ settings: SiteSettings }>('/api/settings', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(settings)
+        body: JSON.stringify({ ...settings, subtitle: '' })
       });
-      if (!res.ok) {
-        showToast('Failed to update site settings', 'warning');
+      if (!result.ok || !result.data?.settings) {
+        showToast(result.error || 'Failed to update site settings', 'warning');
         return;
       }
+      setSettings(result.data.settings);
+      onSettingsUpdated?.(result.data.settings);
       showToast('Site settings & dynamic content saved');
-      await onRefresh();
+      if (!onSettingsUpdated) {
+        await onRefresh();
+      }
     } finally {
       setSaving(false);
     }
@@ -52,21 +59,12 @@ export const SiteSettingsPanel: React.FC<SiteSettingsPanelProps> = ({
           Store Details, Contact &amp; Heritage
         </h2>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-          <div>
+          <div className="sm:col-span-2">
             <label className="block text-xs font-semibold text-ink/75 mb-1">Store Name</label>
             <input
               type="text"
               value={settings.name}
               onChange={(e) => setSettings({ ...settings, name: e.target.value })}
-              className="w-full px-3 py-2 rounded-xl border border-ink/15 text-sm"
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-semibold text-ink/75 mb-1">Subtitle</label>
-            <input
-              type="text"
-              value={settings.subtitle}
-              onChange={(e) => setSettings({ ...settings, subtitle: e.target.value })}
               className="w-full px-3 py-2 rounded-xl border border-ink/15 text-sm"
             />
           </div>

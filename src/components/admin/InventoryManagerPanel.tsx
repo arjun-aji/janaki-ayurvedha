@@ -12,6 +12,7 @@ import {
   XCircle
 } from 'lucide-react';
 import { useStore } from '@/context/StoreContext';
+import { adminFetchJson } from '@/lib/adminFetch';
 import { Product, ProductStatus, StockStatus } from '@/types/store';
 
 interface InventoryManagerPanelProps {
@@ -116,7 +117,7 @@ export const InventoryManagerPanel: React.FC<InventoryManagerPanelProps> = ({
     const draft = overrideDraft ?? getDraft(p);
     setSavingId(p.id);
     try {
-      const res = await fetch(`/api/products/${p.id}`, {
+      const result = await adminFetchJson<{ product: Product }>(`/api/products/${p.id}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -126,8 +127,8 @@ export const InventoryManagerPanel: React.FC<InventoryManagerPanelProps> = ({
         })
       });
 
-      if (!res.ok) {
-        showToast(`Failed to update stock for ${p.name}`, 'warning');
+      if (!result.ok) {
+        showToast(result.error || `Failed to update stock for ${p.name}`, 'warning');
         return;
       }
 

@@ -6,7 +6,7 @@ import { getAllBrands, getSiteSettings } from '@/lib/cmsStore';
 export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
-  title: 'About Janaki Ayurvedha Store | Oushadhi — Since 1992, Varkala',
+  title: 'About Janaki Ayurvedha Store — Since 1992, Varkala',
   description:
     'Rooted in the legacy of Janaki Ayurvedic Store since 1992, founded by Sri. Pushparajan in Varkala, Thiruvananthapuram, Kerala. Discover our partner Ayurvedic brands.'
 };
@@ -38,7 +38,7 @@ export default async function AboutPage() {
               Three Decades of Authentic Ayurvedic Stewardship
             </h2>
             <p className="text-sm sm:text-[15px] text-ink/80 leading-relaxed">
-              Founded by Sri. Pushparajan in 1992, {settings.name} ({settings.subtitle}) has
+              Founded by Sri. Pushparajan in 1992, {settings.name} has
               served Varkala families, Ayurvedic practitioners, and visitors with classical
               Arishtams, Asavams, Kashayams, Churnas, Thailams, and wellness essentials.
             </p>

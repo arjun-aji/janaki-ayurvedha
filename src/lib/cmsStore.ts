@@ -209,7 +209,7 @@ export function createDefaultSiteSettings(): SiteSettings {
   return {
     id: 'default',
     name: STORE_INFO.name,
-    subtitle: STORE_INFO.subtitle,
+    subtitle: '',
     legacy: STORE_INFO.legacy,
     location: STORE_INFO.location,
     shortLocation: STORE_INFO.shortLocation,
@@ -370,6 +370,36 @@ async function getReadyMongoDb(): Promise<Db | null> {
   }
 }
 
+async function withMongoWrite<T>(operation: (db: Db) => Promise<T>): Promise<T | null> {
+  if (!isMongoConfigured()) return null;
+
+  let lastError: unknown;
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    try {
+      const db = await getMongoDb();
+      if (!db) return null;
+      return await operation(db);
+    } catch (err) {
+      lastError = err;
+      const code =
+        typeof err === 'object' && err !== null && 'code' in err
+          ? (err as { code?: number | string }).code
+          : undefined;
+      if (code === 11000) {
+        throw err;
+      }
+      resetMongoClient();
+      if (attempt < 3) {
+        await new Promise((resolve) => setTimeout(resolve, 150 * attempt));
+      }
+    }
+  }
+
+  throw lastError instanceof Error
+    ? lastError
+    : new Error('Database write failed after retries.');
+}
+
 async function withMongoDb<T>(operation: (db: Db) => Promise<T>, fallback: () => Promise<T>): Promise<T> {
   const db = await getReadyMongoDb();
   if (!db) return fallback();
@@ -478,10 +508,9 @@ export const getAllBrands = cache(async (includeInactive = false): Promise<Brand
 });
 
 export async function createBrand(input: Omit<Brand, 'id'>): Promise<Brand> {
-  const mongoDb = await getReadyMongoDb();
   const baseSlug = slugify(input.slug || input.name) || `brand-${Date.now()}`;
 
-  if (mongoDb) {
+  const mongoResult = await withMongoWrite(async (mongoDb) => {
     const col = mongoDb.collection(MONGODB_COLLECTIONS.BRANDS);
     const exists = await col.findOne({ $or: [{ slug: baseSlug }, { id: baseSlug }] });
     const uniqueId = exists ? `${baseSlug}-${Date.now().toString().slice(-4)}` : baseSlug;
@@ -497,7 +526,8 @@ export async function createBrand(input: Omit<Brand, 'id'>): Promise<Brand> {
     await col.insertOne({ ...created });
     invalidateCache('brands:');
     return created;
-  }
+  });
+  if (mongoResult) return mongoResult;
 
   const db = await readLocalDb();
   const exists = db.brands.some((b) => b.slug === baseSlug || b.id === baseSlug);
@@ -516,30 +546,33 @@ export async function createBrand(input: Omit<Brand, 'id'>): Promise<Brand> {
 }
 
 export async function updateBrand(id: string, patch: Partial<Brand>): Promise<Brand | null> {
-  const mongoDb = await getReadyMongoDb();
-  if (mongoDb) {
+  let foundInMongo = false;
+  const mongoResult = await withMongoWrite(async (mongoDb) => {
     const col = mongoDb.collection(MONGODB_COLLECTIONS.BRANDS);
-    const currentDoc = await col.findOne({ id });
+    const currentDoc = await col.findOne({ $or: [{ id }, { slug: id }] });
     if (!currentDoc) return null;
+    foundInMongo = true;
 
     const current = stripMongoId(currentDoc) as unknown as Brand;
+    const targetId = current.id || current.slug || id;
     const updated: Brand = {
       ...current,
       ...patch,
-      id: current.id,
-      slug: patch.slug ? slugify(patch.slug) : current.slug
+      id: targetId,
+      slug: patch.slug ? slugify(patch.slug) : current.slug || targetId
     };
-    await col.replaceOne({ id }, updated);
+    await col.replaceOne({ _id: currentDoc._id }, updated);
 
     if (patch.name && patch.name !== current.name) {
       await mongoDb
         .collection(MONGODB_COLLECTIONS.PRODUCTS)
-        .updateMany({ brandId: id }, { $set: { brandName: patch.name } });
+        .updateMany({ brandId: targetId }, { $set: { brandName: patch.name } });
     }
     invalidateCache('brands:');
     invalidateCache('products:');
     return updated;
-  }
+  });
+  if (isMongoConfigured()) return foundInMongo ? mongoResult : null;
 
   const db = await readLocalDb();
   const idx = db.brands.findIndex((b) => b.id === id);
@@ -565,24 +598,27 @@ export async function updateBrand(id: string, patch: Partial<Brand>): Promise<Br
 }
 
 export async function reorderBrands(orderedIds: string[]): Promise<Brand[]> {
-  const mongoDb = await getReadyMongoDb();
-  if (mongoDb) {
+  const uniqueIds = Array.from(new Set(orderedIds.filter(Boolean)));
+
+  const mongoResult = await withMongoWrite(async (mongoDb) => {
     const col = mongoDb.collection(MONGODB_COLLECTIONS.BRANDS);
-    const bulkOps = orderedIds.map((id, index) => ({
+    const bulkOps = uniqueIds.map((id, index) => ({
       updateOne: {
-        filter: { id },
+        filter: { $or: [{ id }, { slug: id }] },
         update: { $set: { order: index + 1 } }
       }
     }));
     if (bulkOps.length > 0) {
-      await col.bulkWrite(bulkOps);
+      await col.bulkWrite(bulkOps, { ordered: false });
     }
     invalidateCache('brands:');
-    return getAllBrands(true);
-  }
+    const docs = await col.find({}).sort({ order: 1, name: 1 }).toArray();
+    return docs.map((d, i) => normalizeBrand(stripMongoId(d) as unknown as Partial<Brand>, i));
+  });
+  if (mongoResult) return mongoResult;
 
   const db = await readLocalDb();
-  const orderLookup = new Map(orderedIds.map((id, index) => [id, index + 1]));
+  const orderLookup = new Map(uniqueIds.map((id, index) => [id, index + 1]));
   db.brands = db.brands
     .map((b) => ({
       ...b,
@@ -595,12 +631,14 @@ export async function reorderBrands(orderedIds: string[]): Promise<Brand[]> {
 }
 
 export async function deleteBrand(id: string): Promise<boolean> {
-  const mongoDb = await getReadyMongoDb();
-  if (mongoDb) {
-    const res = await mongoDb.collection(MONGODB_COLLECTIONS.BRANDS).deleteOne({ id });
+  const mongoResult = await withMongoWrite(async (mongoDb) => {
+    const res = await mongoDb
+      .collection(MONGODB_COLLECTIONS.BRANDS)
+      .deleteOne({ $or: [{ id }, { slug: id }] });
     invalidateCache('brands:');
     return res.deletedCount > 0;
-  }
+  });
+  if (mongoResult !== null) return mongoResult;
 
   const db = await readLocalDb();
   const next = db.brands.filter((b) => b.id !== id);
@@ -777,13 +815,12 @@ export async function getProductById(id: string): Promise<Product | undefined> {
 }
 
 export async function createProduct(input: Omit<Product, 'id'>): Promise<Product> {
-  const mongoDb = await getReadyMongoDb();
   const baseSlug = slugify(input.slug || input.name) || `product-${Date.now()}`;
   const effectivePrice =
     input.salePrice && input.salePrice > 0 ? input.salePrice : input.regularPrice;
   const now = new Date().toISOString();
 
-  if (mongoDb) {
+  const mongoResult = await withMongoWrite(async (mongoDb) => {
     const col = mongoDb.collection(MONGODB_COLLECTIONS.PRODUCTS);
     const exists = await col.findOne({ slug: baseSlug });
     const uniqueSlug = exists ? `${baseSlug}-${Date.now().toString().slice(-4)}` : baseSlug;
@@ -810,7 +847,8 @@ export async function createProduct(input: Omit<Product, 'id'>): Promise<Product
     await col.insertOne({ ...created });
     invalidateCache('products:');
     return created;
-  }
+  });
+  if (mongoResult) return mongoResult;
 
   const db = await readLocalDb();
   const uniqueSlug = db.products.some((p) => p.slug === baseSlug)
@@ -822,7 +860,7 @@ export async function createProduct(input: Omit<Product, 'id'>): Promise<Product
     id: `prod-${Date.now()}`,
     slug: uniqueSlug,
     price: effectivePrice,
-    gallery: input.gallery?.length ? input.gallery : [input.image],
+    gallery: input.gallery?.length ? input.gallery : input.image ? [input.image] : [],
     variants: input.variants?.length
       ? input.variants
       : [
@@ -844,11 +882,12 @@ export async function createProduct(input: Omit<Product, 'id'>): Promise<Product
 }
 
 export async function updateProduct(id: string, patch: Partial<Product>): Promise<Product | null> {
-  const mongoDb = await getReadyMongoDb();
-  if (mongoDb) {
+  let foundInMongo = false;
+  const mongoResult = await withMongoWrite(async (mongoDb) => {
     const col = mongoDb.collection(MONGODB_COLLECTIONS.PRODUCTS);
-    const currentDoc = await col.findOne({ id });
+    const currentDoc = await col.findOne({ $or: [{ id }, { slug: id }] });
     if (!currentDoc) return null;
+    foundInMongo = true;
 
     const current = stripMongoId(currentDoc) as unknown as Product;
     const nextRegular = patch.regularPrice ?? current.regularPrice;
@@ -865,10 +904,11 @@ export async function updateProduct(id: string, patch: Partial<Product>): Promis
       price: effectivePrice,
       updatedAt: new Date().toISOString()
     };
-    await col.replaceOne({ id }, updated);
+    await col.replaceOne({ _id: currentDoc._id }, updated);
     invalidateCache('products:');
     return updated;
-  }
+  });
+  if (isMongoConfigured()) return foundInMongo ? mongoResult : null;
 
   const db = await readLocalDb();
   const idx = db.products.findIndex((p) => p.id === id);
@@ -897,12 +937,14 @@ export async function updateProduct(id: string, patch: Partial<Product>): Promis
 }
 
 export async function deleteProduct(id: string): Promise<boolean> {
-  const mongoDb = await getReadyMongoDb();
-  if (mongoDb) {
-    const res = await mongoDb.collection(MONGODB_COLLECTIONS.PRODUCTS).deleteOne({ id });
+  const mongoResult = await withMongoWrite(async (mongoDb) => {
+    const res = await mongoDb
+      .collection(MONGODB_COLLECTIONS.PRODUCTS)
+      .deleteOne({ $or: [{ id }, { slug: id }] });
     invalidateCache('products:');
     return res.deletedCount > 0;
-  }
+  });
+  if (mongoResult !== null) return mongoResult;
 
   const db = await readLocalDb();
   const nextProducts = db.products.filter((p) => p.id !== id);
@@ -1000,11 +1042,10 @@ export const getBlogById = cache(async (id: string): Promise<BlogArticle | undef
 export async function createBlog(
   input: Omit<BlogArticle, 'id' | 'createdAt' | 'updatedAt'>
 ): Promise<BlogArticle> {
-  const mongoDb = await getReadyMongoDb();
   const baseSlug = slugify(input.slug || input.title) || `article-${Date.now()}`;
   const now = new Date().toISOString();
 
-  if (mongoDb) {
+  const mongoResult = await withMongoWrite(async (mongoDb) => {
     const col = mongoDb.collection(MONGODB_COLLECTIONS.BLOGS);
     const exists = await col.findOne({ slug: baseSlug });
     const uniqueSlug = exists ? `${baseSlug}-${Date.now().toString().slice(-4)}` : baseSlug;
@@ -1019,7 +1060,8 @@ export async function createBlog(
     await col.insertOne({ ...created });
     invalidateCache('blogs:');
     return created;
-  }
+  });
+  if (mongoResult) return mongoResult;
 
   const db = await readLocalDb();
   const uniqueSlug = db.blogs.some((b) => b.slug === baseSlug)
@@ -1044,11 +1086,12 @@ export async function updateBlog(
   id: string,
   patch: Partial<BlogArticle>
 ): Promise<BlogArticle | null> {
-  const mongoDb = await getReadyMongoDb();
-  if (mongoDb) {
+  let foundInMongo = false;
+  const mongoResult = await withMongoWrite(async (mongoDb) => {
     const col = mongoDb.collection(MONGODB_COLLECTIONS.BLOGS);
-    const currentDoc = await col.findOne({ id });
+    const currentDoc = await col.findOne({ $or: [{ id }, { slug: id }] });
     if (!currentDoc) return null;
+    foundInMongo = true;
 
     const current = stripMongoId(currentDoc) as unknown as BlogArticle;
     const updated: BlogArticle = {
@@ -1058,10 +1101,11 @@ export async function updateBlog(
       slug: patch.slug ? slugify(patch.slug) : current.slug,
       updatedAt: new Date().toISOString()
     };
-    await col.replaceOne({ id }, updated);
+    await col.replaceOne({ _id: currentDoc._id }, updated);
     invalidateCache('blogs:');
     return updated;
-  }
+  });
+  if (isMongoConfigured()) return foundInMongo ? mongoResult : null;
 
   const db = await readLocalDb();
   const idx = db.blogs.findIndex((b) => b.id === id);
@@ -1083,9 +1127,10 @@ export async function updateBlog(
 }
 
 export async function deleteBlog(id: string): Promise<boolean> {
-  const mongoDb = await getReadyMongoDb();
-  if (mongoDb) {
-    const res = await mongoDb.collection(MONGODB_COLLECTIONS.BLOGS).deleteOne({ id });
+  const mongoResult = await withMongoWrite(async (mongoDb) => {
+    const res = await mongoDb
+      .collection(MONGODB_COLLECTIONS.BLOGS)
+      .deleteOne({ $or: [{ id }, { slug: id }] });
     if (res.deletedCount > 0) {
       await mongoDb
         .collection(MONGODB_COLLECTIONS.PRODUCTS)
@@ -1098,7 +1143,8 @@ export async function deleteBlog(id: string): Promise<boolean> {
       return true;
     }
     return false;
-  }
+  });
+  if (mongoResult !== null) return mongoResult;
 
   const db = await readLocalDb();
   const nextBlogs = db.blogs.filter((b) => b.id !== id);
@@ -1151,11 +1197,12 @@ export async function updatePolicy(
   type: PolicyType,
   patch: Partial<PolicyDocument>
 ): Promise<PolicyDocument | null> {
-  const mongoDb = await getReadyMongoDb();
-  if (mongoDb) {
+  let foundInMongo = false;
+  const mongoResult = await withMongoWrite(async (mongoDb) => {
     const col = mongoDb.collection(MONGODB_COLLECTIONS.POLICIES);
     const currentDoc = await col.findOne({ type });
     if (!currentDoc) return null;
+    foundInMongo = true;
 
     const current = stripMongoId(currentDoc) as unknown as PolicyDocument;
     const updated: PolicyDocument = {
@@ -1166,10 +1213,11 @@ export async function updatePolicy(
       slug: current.slug,
       updatedAt: new Date().toISOString().slice(0, 10)
     };
-    await col.replaceOne({ type }, updated);
+    await col.replaceOne({ _id: currentDoc._id }, updated);
     invalidateCache('policies:');
     return updated;
-  }
+  });
+  if (isMongoConfigured()) return foundInMongo ? mongoResult : null;
 
   const db = await readLocalDb();
   const idx = db.policies.findIndex((p) => p.type === type);
@@ -1213,10 +1261,12 @@ export const getSiteSettings = cache(async (): Promise<SiteSettings> => {
 });
 
 export async function updateSiteSettings(patch: Partial<SiteSettings>): Promise<SiteSettings> {
-  const mongoDb = await getReadyMongoDb();
-  if (mongoDb) {
+  const mongoResult = await withMongoWrite(async (mongoDb) => {
     const col = mongoDb.collection(MONGODB_COLLECTIONS.SITE_SETTINGS);
-    const current = await getSiteSettings();
+    const existingDoc = await col.findOne({ id: 'default' });
+    const current = existingDoc
+      ? normalizeSiteSettings(stripMongoId(existingDoc) as unknown as Partial<SiteSettings>)
+      : createDefaultSiteSettings();
     const updated: SiteSettings = {
       ...current,
       ...patch,
@@ -1226,7 +1276,8 @@ export async function updateSiteSettings(patch: Partial<SiteSettings>): Promise<
     await col.replaceOne({ id: 'default' }, updated, { upsert: true });
     invalidateCache('settings:');
     return updated;
-  }
+  });
+  if (mongoResult) return mongoResult;
 
   const db = await readLocalDb();
   const updated: SiteSettings = {
@@ -1242,24 +1293,27 @@ export async function updateSiteSettings(patch: Partial<SiteSettings>): Promise<
 }
 
 export async function reorderProducts(orderedIds: string[]): Promise<Product[]> {
-  const mongoDb = await getReadyMongoDb();
-  if (mongoDb) {
+  const uniqueIds = Array.from(new Set(orderedIds.filter(Boolean)));
+
+  const mongoResult = await withMongoWrite(async (mongoDb) => {
     const col = mongoDb.collection(MONGODB_COLLECTIONS.PRODUCTS);
-    const bulkOps = orderedIds.map((id, index) => ({
+    const bulkOps = uniqueIds.map((id, index) => ({
       updateOne: {
-        filter: { id },
+        filter: { $or: [{ id }, { slug: id }] },
         update: { $set: { order: index + 1 } }
       }
     }));
     if (bulkOps.length > 0) {
-      await col.bulkWrite(bulkOps);
+      await col.bulkWrite(bulkOps, { ordered: false });
     }
     invalidateCache('products:');
-    return getAllProducts(true);
-  }
+    const docs = await col.find({}).sort({ order: 1, popularity: -1 }).toArray();
+    return docs.map((d) => normalizeProduct(stripMongoId(d) as unknown as Partial<Product>));
+  });
+  if (mongoResult) return mongoResult;
 
   const db = await readLocalDb();
-  const orderLookup = new Map(orderedIds.map((id, index) => [id, index + 1]));
+  const orderLookup = new Map(uniqueIds.map((id, index) => [id, index + 1]));
   db.products = db.products
     .map((p) => ({
       ...p,
@@ -1306,11 +1360,11 @@ export async function createOrder(
     updatedAt: now
   };
 
-  const mongoDb = await getReadyMongoDb();
-  if (mongoDb) {
+  const mongoResult = await withMongoWrite(async (mongoDb) => {
     await mongoDb.collection(MONGODB_COLLECTIONS.ORDERS).insertOne({ ...created });
     return created;
-  }
+  });
+  if (mongoResult) return mongoResult;
 
   const db = await readLocalDb();
   db.orders = [created, ...(db.orders || [])];
@@ -1322,11 +1376,12 @@ export async function updateOrder(
   id: string,
   patch: Partial<Pick<Order, 'status' | 'trackingInfo' | 'adminNotes'>> & { status?: OrderStatus }
 ): Promise<Order | null> {
-  const mongoDb = await getReadyMongoDb();
-  if (mongoDb) {
+  let foundInMongo = false;
+  const mongoResult = await withMongoWrite(async (mongoDb) => {
     const col = mongoDb.collection(MONGODB_COLLECTIONS.ORDERS);
     const currentDoc = await col.findOne({ id });
     if (!currentDoc) return null;
+    foundInMongo = true;
     const current = stripMongoId(currentDoc) as unknown as Order;
     const updated: Order = {
       ...current,
@@ -1335,9 +1390,10 @@ export async function updateOrder(
       orderNumber: current.orderNumber,
       updatedAt: new Date().toISOString()
     };
-    await col.replaceOne({ id }, updated);
+    await col.replaceOne({ _id: currentDoc._id }, updated);
     return updated;
-  }
+  });
+  if (isMongoConfigured()) return foundInMongo ? mongoResult : null;
 
   const db = await readLocalDb();
   const orders = db.orders || [];
@@ -1355,11 +1411,11 @@ export async function updateOrder(
 }
 
 export async function deleteOrder(id: string): Promise<boolean> {
-  const mongoDb = await getReadyMongoDb();
-  if (mongoDb) {
+  const mongoResult = await withMongoWrite(async (mongoDb) => {
     const res = await mongoDb.collection(MONGODB_COLLECTIONS.ORDERS).deleteOne({ id });
     return res.deletedCount > 0;
-  }
+  });
+  if (mongoResult !== null) return mongoResult;
 
   const db = await readLocalDb();
   const orders = db.orders || [];

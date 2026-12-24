@@ -362,7 +362,7 @@ export const HomeClient: React.FC<HomeClientProps> = ({
                 Rooted in Varkala’s Living Ayurvedic Tradition
               </h2>
               <p className="text-sm sm:text-[15px] text-ink/75 leading-relaxed mb-4">
-                {settings.name} ({settings.subtitle}) serves families, practitioners, and wellness
+                {settings.name} serves families, practitioners, and wellness
                 seekers in {settings.shortLocation} with trusted formulations across {brands.length}{' '}
                 leading Ayurvedic houses. {settings.legacy}.
               </p>

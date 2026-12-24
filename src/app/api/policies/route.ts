@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { isAdminAuthenticated } from '@/lib/adminAuth';
+import { handleCmsApiError, revalidateStorefrontPaths } from '@/lib/apiUtils';
 import { getAllPolicies, updatePolicy } from '@/lib/cmsStore';
 import { PolicyDocument, PolicyType } from '@/types/store';
 
@@ -23,8 +24,13 @@ export async function PUT(request: Request) {
     if (!updated) {
       return NextResponse.json({ error: 'Policy not found.' }, { status: 404 });
     }
+    revalidateStorefrontPaths([
+      '/return-refund-policy',
+      '/cancellation-policy',
+      '/shipping-policy'
+    ]);
     return NextResponse.json({ policy: updated });
-  } catch {
-    return NextResponse.json({ error: 'Unable to update policy.' }, { status: 400 });
+  } catch (err) {
+    return handleCmsApiError(err, 'Unable to update policy.');
   }
 }

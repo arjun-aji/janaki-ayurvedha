@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { isAdminAuthenticated } from '@/lib/adminAuth';
+import { handleCmsApiError, revalidateStorefrontPaths } from '@/lib/apiUtils';
 import { createBrand, getAllBrands, reorderBrands } from '@/lib/cmsStore';
 import { Brand } from '@/types/store';
 
@@ -49,9 +50,10 @@ export async function POST(request: Request) {
       active: body.active !== undefined ? Boolean(body.active) : true
     });
 
+    revalidateStorefrontPaths();
     return NextResponse.json({ brand: created }, { status: 201 });
-  } catch {
-    return NextResponse.json({ error: 'Unable to create brand.' }, { status: 400 });
+  } catch (err) {
+    return handleCmsApiError(err, 'Unable to create brand.');
   }
 }
 
@@ -71,8 +73,9 @@ export async function PUT(request: Request) {
     }
 
     const brands = await reorderBrands(body.orderedIds);
+    revalidateStorefrontPaths();
     return NextResponse.json({ brands });
-  } catch {
-    return NextResponse.json({ error: 'Unable to reorder brands.' }, { status: 400 });
+  } catch (err) {
+    return handleCmsApiError(err, 'Unable to reorder brands.');
   }
 }

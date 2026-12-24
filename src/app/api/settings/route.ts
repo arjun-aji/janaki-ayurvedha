@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { isAdminAuthenticated } from '@/lib/adminAuth';
+import { handleCmsApiError, revalidateStorefrontPaths } from '@/lib/apiUtils';
 import { getSiteSettings, updateSiteSettings } from '@/lib/cmsStore';
 import { SiteSettings } from '@/types/store';
 
@@ -20,8 +21,9 @@ export async function PUT(request: Request) {
   try {
     const patch = (await request.json()) as Partial<SiteSettings>;
     const settings = await updateSiteSettings(patch);
+    revalidateStorefrontPaths();
     return NextResponse.json({ settings });
-  } catch {
-    return NextResponse.json({ error: 'Unable to update site settings.' }, { status: 400 });
+  } catch (err) {
+    return handleCmsApiError(err, 'Unable to update site settings.');
   }
 }

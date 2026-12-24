@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ArrowDown,
   ArrowUp,
@@ -10,11 +10,13 @@ import {
   Upload
 } from 'lucide-react';
 import { useStore } from '@/context/StoreContext';
+import { adminFetchJson } from '@/lib/adminFetch';
 import { Brand } from '@/types/store';
 
 interface BrandsManagerPanelProps {
   brands: Brand[];
   onRefresh: () => Promise<void>;
+  onBrandsUpdated?: (brands: Brand[]) => void;
   onUploadImage: (
     e: React.ChangeEvent<HTMLInputElement>,
     onLoadUrl: (url: string) => void,
@@ -50,13 +52,19 @@ function emptyBrandForm(): BrandFormState {
 export const BrandsManagerPanel: React.FC<BrandsManagerPanelProps> = ({
   brands,
   onRefresh,
+  onBrandsUpdated,
   onUploadImage
 }) => {
   const { showToast } = useStore();
   const [form, setForm] = useState<BrandFormState>(emptyBrandForm);
+  const [orderedBrands, setOrderedBrands] = useState<Brand[]>(brands);
   const [saving, setSaving] = useState(false);
   const [reordering, setReordering] = useState(false);
   const [draggedId, setDraggedId] = useState<string | null>(null);
+
+  useEffect(() => {
+    setOrderedBrands(brands);
+  }, [brands]);
 
   const handleEdit = (b: Brand) => {
     setForm({
@@ -82,59 +90,77 @@ export const BrandsManagerPanel: React.FC<BrandsManagerPanelProps> = ({
 
     setSaving(true);
     try {
-      const res = await fetch(form.id ? `/api/brands/${form.id}` : '/api/brands', {
-        method: form.id ? 'PUT' : 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(form)
-      });
+      const result = await adminFetchJson<{ brand: Brand }>(
+        form.id ? `/api/brands/${form.id}` : '/api/brands',
+        {
+          method: form.id ? 'PUT' : 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(form)
+        }
+      );
 
-      if (!res.ok) {
-        showToast('Failed to save brand', 'warning');
+      if (!result.ok || !result.data?.brand) {
+        showToast(result.error || 'Failed to save brand', 'warning');
         return;
       }
 
+      const savedBrand = result.data.brand;
+      const nextList = form.id
+        ? orderedBrands.map((b) => (b.id === savedBrand.id ? savedBrand : b))
+        : [...orderedBrands, savedBrand];
+      setOrderedBrands(nextList);
+      onBrandsUpdated?.(nextList);
+
       showToast(form.id ? 'Brand updated' : 'New brand added');
       setForm(emptyBrandForm());
-      await onRefresh();
+      if (!onBrandsUpdated) {
+        await onRefresh();
+      }
     } finally {
       setSaving(false);
     }
   };
 
   const persistOrder = async (nextList: Brand[]) => {
+    const previousList = orderedBrands;
+    setOrderedBrands(nextList);
     setReordering(true);
     try {
-      const res = await fetch('/api/brands', {
+      const result = await adminFetchJson<{ brands: Brand[] }>('/api/brands', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ orderedIds: nextList.map((b) => b.id) })
       });
-      if (!res.ok) {
-        showToast('Failed to save brand display order', 'warning');
+      if (!result.ok) {
+        setOrderedBrands(previousList);
+        showToast(result.error || 'Failed to save brand display order', 'warning');
         return;
       }
+      const updated = result.data?.brands?.length ? result.data.brands : nextList;
+      setOrderedBrands(updated);
+      onBrandsUpdated?.(updated);
       showToast('Brand display order saved');
-      await onRefresh();
     } finally {
       setReordering(false);
     }
   };
 
   const moveBrand = async (index: number, delta: -1 | 1) => {
+    if (reordering) return;
     const targetIndex = index + delta;
-    if (targetIndex < 0 || targetIndex >= brands.length) return;
-    const next = [...brands];
+    if (targetIndex < 0 || targetIndex >= orderedBrands.length) return;
+    const next = [...orderedBrands];
     const [moved] = next.splice(index, 1);
     next.splice(targetIndex, 0, moved);
     await persistOrder(next);
   };
 
   const handleDrop = async (targetId: string) => {
-    if (!draggedId || draggedId === targetId) return;
-    const fromIdx = brands.findIndex((b) => b.id === draggedId);
-    const toIdx = brands.findIndex((b) => b.id === targetId);
+    if (reordering || !draggedId || draggedId === targetId) return;
+    const fromIdx = orderedBrands.findIndex((b) => b.id === draggedId);
+    const toIdx = orderedBrands.findIndex((b) => b.id === targetId);
     if (fromIdx === -1 || toIdx === -1) return;
-    const next = [...brands];
+    const next = [...orderedBrands];
     const [moved] = next.splice(fromIdx, 1);
     next.splice(toIdx, 0, moved);
     setDraggedId(null);
@@ -142,26 +168,39 @@ export const BrandsManagerPanel: React.FC<BrandsManagerPanelProps> = ({
   };
 
   const handleToggleActive = async (b: Brand) => {
-    const res = await fetch(`/api/brands/${b.id}`, {
+    const nextActive = b.active === false;
+    const result = await adminFetchJson<{ brand: Brand }>(`/api/brands/${b.id}`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ active: b.active === false })
+      body: JSON.stringify({ active: nextActive })
     });
-    if (res.ok) {
-      showToast(b.active === false ? `${b.name} enabled` : `${b.name} hidden`, 'info');
-      await onRefresh();
+    if (!result.ok) {
+      showToast(result.error || `Failed to update ${b.name}`, 'warning');
+      return;
     }
+    const nextList = orderedBrands.map((item) =>
+      item.id === b.id ? { ...item, active: nextActive } : item
+    );
+    setOrderedBrands(nextList);
+    onBrandsUpdated?.(nextList);
+    showToast(nextActive ? `${b.name} enabled` : `${b.name} hidden`, 'info');
   };
 
   const handleDelete = async (id: string) => {
     if (!window.confirm('Delete this brand? Products using it will keep their existing brandId.'))
       return;
-    const res = await fetch(`/api/brands/${id}`, { method: 'DELETE' });
-    if (res.ok) {
-      showToast('Brand deleted', 'info');
-      if (form.id === id) setForm(emptyBrandForm());
-      await onRefresh();
+    const result = await adminFetchJson<{ deleted: boolean }>(`/api/brands/${id}`, {
+      method: 'DELETE'
+    });
+    if (!result.ok) {
+      showToast(result.error || 'Failed to delete brand', 'warning');
+      return;
     }
+    const nextList = orderedBrands.filter((b) => b.id !== id);
+    setOrderedBrands(nextList);
+    onBrandsUpdated?.(nextList);
+    showToast('Brand deleted', 'info');
+    if (form.id === id) setForm(emptyBrandForm());
   };
 
   return (
@@ -306,7 +345,7 @@ export const BrandsManagerPanel: React.FC<BrandsManagerPanelProps> = ({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="font-serif text-xl font-bold text-ink">
-              Brand Display Order ({brands.length})
+              Brand Display Order ({orderedBrands.length})
             </h2>
             <p className="text-xs text-ink/60">
               Drag rows or use the arrows to arrange the order shown on Homepage (top 7 featured),
@@ -319,7 +358,7 @@ export const BrandsManagerPanel: React.FC<BrandsManagerPanelProps> = ({
         </div>
 
         <div className="space-y-2.5">
-          {brands.map((brand, idx) => (
+          {orderedBrands.map((brand, idx) => (
             <div
               key={brand.id}
               draggable
@@ -375,7 +414,7 @@ export const BrandsManagerPanel: React.FC<BrandsManagerPanelProps> = ({
                 </button>
                 <button
                   type="button"
-                  disabled={idx === brands.length - 1 || reordering}
+                  disabled={idx === orderedBrands.length - 1 || reordering}
                   onClick={() => moveBrand(idx, 1)}
                   title="Move down"
                   className="p-1.5 rounded-lg border border-ink/10 hover:bg-sage disabled:opacity-30"

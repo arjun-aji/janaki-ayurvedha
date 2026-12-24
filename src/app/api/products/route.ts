@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { isAdminAuthenticated } from '@/lib/adminAuth';
+import { handleCmsApiError, revalidateStorefrontPaths } from '@/lib/apiUtils';
 import {
   createProduct,
   getAllProducts,
@@ -107,9 +108,10 @@ export async function POST(request: Request) {
       isPlaceholderInfo: Boolean(body.isPlaceholderInfo)
     });
 
+    revalidateStorefrontPaths([`/product/${created.slug}`]);
     return NextResponse.json({ product: created }, { status: 201 });
-  } catch {
-    return NextResponse.json({ error: 'Unable to create product.' }, { status: 400 });
+  } catch (err) {
+    return handleCmsApiError(err, 'Unable to create product.');
   }
 }
 
@@ -128,8 +130,9 @@ export async function PUT(request: Request) {
       );
     }
     const products = await reorderProducts(body.orderedIds);
+    revalidateStorefrontPaths();
     return NextResponse.json({ products });
-  } catch {
-    return NextResponse.json({ error: 'Unable to reorder products.' }, { status: 400 });
+  } catch (err) {
+    return handleCmsApiError(err, 'Unable to reorder products.');
   }
 }

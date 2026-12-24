@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { isAdminAuthenticated } from '@/lib/adminAuth';
+import { handleCmsApiError } from '@/lib/apiUtils';
 import { deleteOrder, updateOrder } from '@/lib/cmsStore';
 import { OrderStatus } from '@/types/store';
 
@@ -39,8 +40,8 @@ export async function PUT(
     }
 
     return NextResponse.json({ order: updated });
-  } catch {
-    return NextResponse.json({ error: 'Failed to update order' }, { status: 400 });
+  } catch (err) {
+    return handleCmsApiError(err, 'Failed to update order.');
   }
 }
 
@@ -53,11 +54,15 @@ export async function DELETE(
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
-  const { id } = await context.params;
-  const deleted = await deleteOrder(id);
-  if (!deleted) {
-    return NextResponse.json({ error: 'Order not found' }, { status: 404 });
-  }
+  try {
+    const { id } = await context.params;
+    const deleted = await deleteOrder(id);
+    if (!deleted) {
+      return NextResponse.json({ error: 'Order not found' }, { status: 404 });
+    }
 
-  return NextResponse.json({ deleted: true });
+    return NextResponse.json({ deleted: true });
+  } catch (err) {
+    return handleCmsApiError(err, 'Failed to delete order.');
+  }
 }

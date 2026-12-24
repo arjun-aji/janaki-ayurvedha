@@ -7,7 +7,7 @@ import { FAQItem, Testimonial } from '@/types/store';
  */
 export const STORE_INFO = {
   name: 'Janaki Ayurvedha Store',
-  subtitle: 'Oushadhi',
+  subtitle: '',
   legacy: '',
   location: '',
   shortLocation: '',
