@@ -115,7 +115,7 @@ export default async function ContactPage() {
               </h2>
               <p className="text-sm text-ink/70 max-w-lg mx-auto">{settings.location}</p>
               <span className="inline-block px-4 py-1.5 rounded-full bg-white border border-ink/10 text-xs font-medium text-ink/75">
-                Interactive Google Maps embed placeholder — ready for live pin coordinates
+                Varkala Radhakrishnan Square, Thiruvananthapuram, Kerala
               </span>
             </div>
           </div>
@@ -131,10 +131,6 @@ export default async function ContactPage() {
               Shop Licence &amp; Dealership Details
             </h2>
           </div>
-          <p className="text-xs text-ink/65">
-            Official licence numbers and registration certificates will be displayed here strictly
-            as supplied by the client. No placeholder licence numbers are fabricated.
-          </p>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-1">
             {settings.licencePlaceholders.map((item) => (

@@ -1,6 +1,6 @@
 import React from 'react';
 import Link from 'next/link';
-import { Info, MessageCircle, Phone } from 'lucide-react';
+import { MessageCircle, Phone } from 'lucide-react';
 import { PolicyDocument, SiteSettings } from '@/types/store';
 
 export const PolicyPageView: React.FC<{ policy: PolicyDocument; settings: SiteSettings }> = ({
@@ -21,15 +21,6 @@ export const PolicyPageView: React.FC<{ policy: PolicyDocument; settings: SiteSe
       </section>
 
       <div className="max-w-[1000px] mx-auto px-4 sm:px-7 py-10 space-y-6">
-        {policy.clientReviewNote && (
-          <div className="flex items-start gap-2.5 p-4 rounded-2xl bg-sage border border-botanical/20 text-xs sm:text-sm text-ink/80">
-            <Info className="w-4 h-4 text-forest shrink-0 mt-0.5" />
-            <span>
-              <strong>Client Review Notice:</strong> {policy.clientReviewNote}
-            </span>
-          </div>
-        )}
-
         <div className="bg-white rounded-2xl border border-ink/10 divide-y divide-ink/10">
           {policy.sections.map((section) => (
             <section key={section.heading} className="p-6 sm:p-7">

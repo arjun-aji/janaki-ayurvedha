@@ -444,16 +444,14 @@ export const HomeClient: React.FC<HomeClientProps> = ({
         </div>
       </section>
 
-      {/* 6. Sample Testimonials */}
+      {/* 6. Community Words */}
+      {settings.testimonials.length > 0 && (
       <section className="py-12 bg-white border-t border-ink/10">
         <div className="max-w-[1260px] mx-auto px-4 sm:px-7">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-6">
+          <div className="mb-6">
             <h2 className="font-serif text-2xl sm:text-[26px] font-bold text-ink">
               Community Words
             </h2>
-            <span className="inline-flex items-center px-3 py-1 rounded-full bg-sage text-botanical text-xs font-medium w-fit">
-              Sample Testimonials (Placeholder until real customer reviews are supplied)
-            </span>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
@@ -482,6 +480,7 @@ export const HomeClient: React.FC<HomeClientProps> = ({
           </div>
         </div>
       </section>
+      )}
 
       {/* 7. Newsletter Subscription UI */}
       <section className="py-10 bg-sage border-t border-botanical/15">

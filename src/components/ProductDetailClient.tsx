@@ -432,8 +432,8 @@ export const ProductDetailClient: React.FC<ProductDetailClientProps> = ({
               <Info className="w-4 h-4 text-forest shrink-0 mt-0.5" />
               <span>
                 <strong>Medical &amp; Product Information Notice:</strong> Information below
-                summarizes traditional Ayurvedic context for client review. Always verify the
-                physical manufacturer label and consult a qualified physician before use.
+                summarizes traditional Ayurvedic context for general educational awareness. Always
+                verify the physical manufacturer label and consult a qualified physician before use.
               </span>
             </div>
           )}
