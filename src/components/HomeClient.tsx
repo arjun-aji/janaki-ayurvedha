@@ -332,7 +332,7 @@ export const HomeClient: React.FC<HomeClientProps> = ({
       {/* 4. Why Choose Us */}
       <section className="py-12 bg-white border-y border-ink/10">
         <div className="max-w-[1260px] mx-auto px-4 sm:px-7">
-          <SectionHeading title="Why Choose Janaki Ayurvedha Store" />
+          <SectionHeading title="Why Choose India Ayurvedha Store" />
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
             {settings.whyChooseUs.map((item) => (
               <div

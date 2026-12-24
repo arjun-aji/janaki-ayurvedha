@@ -18,3 +18,7 @@ janaki-ayurvedha/
 
 # Local design source files
 public/assets 2/
+
+# macOS iCloud .nosync folders
+*.nosync/
+*.nosync
