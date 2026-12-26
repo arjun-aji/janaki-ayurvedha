@@ -70,7 +70,7 @@ export const InitialPreloader: React.FC = () => {
     >
       <div className="flex flex-col items-center gap-4 px-6 text-center">
         <img
-          src="/india-ayurveda-store-logo.png?v=2"
+          src="/India%20Ayurveda%20Store%20Logo.png"
           alt="India Ayurveda Store"
           className="h-16 sm:h-20 w-auto object-contain"
         />
