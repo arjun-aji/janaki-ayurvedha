@@ -18,9 +18,6 @@ export const Footer: React.FC<FooterProps> = ({ brands, settings }) => {
             <Link href="/" className="inline-block mb-3">
               <BrandMark inverted />
             </Link>
-            <p className="text-sm font-semibold text-limeaccent tracking-wide mb-2">
-              Ancient Ayurveda Wellness | Delivered to Your Doorstep
-            </p>
             {(settings.legacy || settings.shortLocation) && (
               <p className="text-xs sm:text-sm text-sage/80 leading-relaxed max-w-xs">
                 {[settings.legacy, settings.shortLocation ? `in ${settings.shortLocation}` : '']
